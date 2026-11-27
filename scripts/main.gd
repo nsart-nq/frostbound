@@ -1,0 +1,440 @@
+extends Node
+## Boot flow: loading -> main menu (world rendered behind) -> intro -> play.
+
+var world: World
+var player: Player
+var hud: Hud
+var menu: CanvasLayer
+var menu_root: Control
+var loading: CanvasLayer
+var load_bar: ProgressBar
+var load_lbl: Label
+var menu_cam: Camera3D
+var _menu_t := 0.0
+var intro_running := false
+
+func _ready() -> void:
+	UiKit.init()
+	Game.apply_quality()
+	_show_loading()
+	await get_tree().process_frame
+	await _start_world(Game.world_seed)
+	print("WORLD READY ms=", Time.get_ticks_msec(), " trees=", world.forest.trees.size())
+	_build_menu()
+	loading.queue_free()
+
+func _show_loading() -> void:
+	loading = CanvasLayer.new(); loading.layer = 20
+	var bg := ColorRect.new(); bg.color = Color(0.03, 0.04, 0.05); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	loading.add_child(bg)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_CENTER)
+	vb.offset_left = -300; vb.offset_right = 300; vb.offset_top = -80; vb.offset_bottom = 80
+	vb.theme = UiKit.theme
+	var t := UiKit.head("FROSTBOUND", 64, Color(0.9, 0.93, 0.96))
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(t)
+	load_lbl = UiKit.label(L.t("loading"), 16, UiKit.DIM)
+	load_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(load_lbl)
+	load_bar = ProgressBar.new(); load_bar.max_value = 1.0; load_bar.show_percentage = false
+	load_bar.custom_minimum_size = Vector2(600, 6)
+	var fill := StyleBoxFlat.new(); fill.bg_color = UiKit.ACCENT
+	var back := StyleBoxFlat.new(); back.bg_color = Color(1, 1, 1, 0.1)
+	load_bar.add_theme_stylebox_override("fill", fill); load_bar.add_theme_stylebox_override("background", back)
+	vb.add_child(load_bar)
+	bg.add_child(vb)
+	add_child(loading)
+
+func _progress(v: float, what: String) -> void:
+	if load_bar:
+		load_bar.value = v
+		load_lbl.text = L.t("load_" + what)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+func _start_world(seed_v: int) -> void:
+	if world: world.queue_free(); await get_tree().process_frame
+	if player: player.queue_free()
+	if hud: hud.queue_free()
+	Game.world_seed = seed_v
+	world = World.new()
+	add_child(world)
+	await world.build(seed_v, _progress)
+	player = Player.new()
+	world.add_child(player)
+	Game.player = player
+	var b := world.terrain.ship_beach
+	player.global_position = b + Vector3(0, 1.0, -4)
+	hud = Hud.new()
+	add_child(hud)
+	Game.hud = hud
+	hud.bind(player)
+	player.died.connect(_on_died)
+	menu_cam = Camera3D.new(); menu_cam.far = 4000.0; menu_cam.fov = 60.0
+	world.add_child(menu_cam)
+	menu_cam.current = true
+	_menu_t = 0.0
+
+func _process(delta: float) -> void:
+	if Game.in_menu and menu_cam and is_instance_valid(menu_cam) and not intro_running:
+		_menu_t += delta * 0.025
+		var t := world.terrain
+		var c := t.peak_world
+		var a := _menu_t + 2.2
+		var p := c + Vector3(cos(a) * 900.0, 0, sin(a) * 900.0)
+		p.y = maxf(t.get_height(p.x, p.z), 0.0) + 90.0
+		menu_cam.global_position = p
+		menu_cam.look_at(c + Vector3(0, -120, 0))
+		if world.sky: world.sky.cam = menu_cam
+		Game.time_of_day = 16.6
+	_debug_hash()
+
+# --------------------------------------------------------------- menu
+func _build_menu() -> void:
+	if menu: menu.queue_free()
+	Game.in_menu = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	menu = CanvasLayer.new(); menu.layer = 10
+	menu_root = Control.new(); menu_root.set_anchors_preset(Control.PRESET_FULL_RECT); menu_root.theme = UiKit.theme
+	menu.add_child(menu_root)
+	var grad := TextureRect.new()
+	var g := Gradient.new(); g.set_color(0, Color(0.02, 0.03, 0.04, 0.85)); g.set_color(1, Color(0.02, 0.03, 0.04, 0.0))
+	var gt := GradientTexture2D.new(); gt.gradient = g; gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0.6, 0)
+	grad.texture = gt; grad.set_anchors_preset(Control.PRESET_FULL_RECT); grad.stretch_mode = TextureRect.STRETCH_SCALE
+	grad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_root.add_child(grad)
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(90, 140)
+	vb.add_theme_constant_override("separation", 12)
+	menu_root.add_child(vb)
+	vb.add_child(UiKit.head("FROSTBOUND", 86, Color(0.94, 0.96, 0.98)))
+	vb.add_child(UiKit.label(L.t("tagline"), 20, UiKit.ICE))
+	var sp := Control.new(); sp.custom_minimum_size = Vector2(0, 30); vb.add_child(sp)
+	var last := _last_slot()
+	if last > 0:
+		vb.add_child(UiKit.button(L.t("continue"), func(): _load_slot(last), 320))
+	vb.add_child(UiKit.button(L.t("new_game"), func(): _slot_picker(true), 320))
+	vb.add_child(UiKit.button(L.t("load_game"), func(): _slot_picker(false), 320))
+	var mp := UiKit.button(L.t("multiplayer"), func(): _mp_info(), 320)
+	vb.add_child(mp)
+	vb.add_child(UiKit.button(L.t("settings"), func(): _menu_sub("settings"), 320))
+	vb.add_child(UiKit.button(L.t("achievements"), func(): _menu_sub("ach"), 320))
+	if not OS.has_feature("web"):
+		vb.add_child(UiKit.button(L.t("quit"), func(): get_tree().quit(), 320))
+	var ver := UiKit.label("v0.1  ·  " + L.t("early_build"), 14, UiKit.DIM)
+	ver.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); ver.offset_left = 90; ver.offset_top = -40
+	menu_root.add_child(ver)
+	add_child(menu)
+
+func _last_slot() -> int:
+	var best := 0; var best_t := ""
+	for s in [1, 2, 3]:
+		var inf := Game.save_info(s)
+		if inf.is_empty(): continue
+		if str(inf.get("saved", "")) > best_t: best_t = str(inf.get("saved", "")); best = s
+	return best
+
+func _clear_menu_panel() -> VBoxContainer:
+	var old := menu_root.get_node_or_null("Sub")
+	if old: old.queue_free()
+	var pc := PanelContainer.new(); pc.name = "Sub"
+	pc.position = Vector2(480, 150)
+	pc.custom_minimum_size = Vector2(620, 0)
+	menu_root.add_child(pc)
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 12)
+	pc.add_child(vb)
+	return vb
+
+func _menu_sub(which: String) -> void:
+	var vb := _clear_menu_panel()
+	var close := func(): _build_menu()
+	if which == "settings": SettingsUi.build(vb, close)
+	else: AchievementsUi.build(vb, close)
+
+func _mp_info() -> void:
+	var vb := _clear_menu_panel()
+	vb.add_child(UiKit.head(L.t("multiplayer"), 32))
+	var l := UiKit.label(L.t("mp_soon"), 17, UiKit.TEXT)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(580, 0)
+	vb.add_child(l)
+	vb.add_child(UiKit.button(L.t("back"), func(): _build_menu(), 300))
+
+func _slot_picker(new_game: bool) -> void:
+	var vb := _clear_menu_panel()
+	vb.add_child(UiKit.head(L.t("new_game") if new_game else L.t("load_game"), 32))
+	for s in [1, 2, 3]:
+		var inf := Game.save_info(s)
+		var txt := "%s %d  —  " % [L.t("slot"), s]
+		if inf.is_empty(): txt += L.t("empty_slot")
+		else: txt += "%s %d · %s%s" % [L.t("day"), int(inf.get("day", 1)), str(inf.get("saved", "")).replace("T", " "), ("  ★" if inf.get("ended", false) else "")]
+		var ss: int = s
+		var b := UiKit.button(txt, func():
+			if new_game: _new_game(ss)
+			else: _load_slot(ss), 580)
+		if not new_game and inf.is_empty(): b.disabled = true
+		vb.add_child(b)
+	if new_game:
+		var w := UiKit.label(L.t("overwrite_warn"), 15, UiKit.DIM); vb.add_child(w)
+	vb.add_child(UiKit.button(L.t("back"), func(): _build_menu(), 300))
+
+func _new_game(slot: int) -> void:
+	Game.slot = slot
+	Game.delete_save(slot)
+	Game.flags = {}
+	Game.day = 1
+	Game.time_of_day = 7.2
+	var rng := RandomNumberGenerator.new(); rng.randomize()
+	Game.bunker_code = "%04d" % rng.randi_range(1000, 9999)
+	menu.queue_free(); menu = null
+	await _restart_world_if_dirty()
+	player.restore({"pos": [0, 0, 0], "inv": {"axe": 1, "knife": 1, "flint": 1}, "equipped": "axe"})
+	var b := world.terrain.ship_beach
+	player.global_position = b + Vector3(2, 1.0, -6)
+	player.yaw = PI * 0.9
+	world.sky.set_weather("cloudy")
+	world.sky.cloud_cover = 0.7
+	play_intro()
+
+var _world_dirty := false
+func _restart_world_if_dirty() -> void:
+	if _world_dirty:
+		_show_loading()
+		await _start_world(Game.world_seed)
+		loading.queue_free()
+	_world_dirty = true
+
+func _load_slot(slot: int) -> void:
+	var data := Game.load_data(slot)
+	if data.is_empty(): return
+	Game.slot = slot
+	if menu: menu.queue_free(); menu = null
+	await _restart_world_if_dirty()
+	Game.bunker_code = data.get("code", "0000")
+	Game.day = int(data.get("day", 1))
+	Game.time_of_day = float(data.get("time", 8.0))
+	Game.flags = data.get("flags", {})
+	world.restore(data.get("world", {}))
+	player.restore(data.get("player", {}))
+	_begin_play()
+
+func _begin_play() -> void:
+	Game.in_menu = false
+	intro_running = false
+	if menu_cam: menu_cam.current = false
+	player.cam.current = true
+	world.sky.cam = player.cam
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	hud.refresh_hotbar()
+
+func back_to_menu() -> void:
+	Game.in_menu = true
+	Game.paused = false
+	if world.flying and world.aircraft: world.aircraft.leave()
+	_world_dirty = true
+	menu_cam.current = true
+	_build_menu()
+
+# --------------------------------------------------------------- intro
+func play_intro() -> void:
+	intro_running = true
+	Game.in_menu = true
+	var layer := CanvasLayer.new(); layer.layer = 15
+	var bg := ColorRect.new(); bg.color = Color.BLACK; bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg)
+	var lbl := UiKit.label("", 30, Color(0.9, 0.92, 0.95), UiKit.font_body)
+	lbl.set_anchors_preset(Control.PRESET_CENTER)
+	lbl.offset_left = -520; lbl.offset_right = 520; lbl.offset_top = -120; lbl.offset_bottom = 120
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bg.add_child(lbl)
+	var skip := UiKit.label(L.t("skip_hint"), 15, UiKit.DIM)
+	skip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); skip.offset_left = -300; skip.offset_top = -50
+	bg.add_child(skip)
+	add_child(layer)
+	var skipped := [false]
+	var lines := [L.t("intro_1"), L.t("intro_2"), L.t("intro_3"), L.t("intro_4")]
+	Sfx.play("thunder", -4.0)
+	for i in lines.size():
+		if skipped[0]: break
+		lbl.text = lines[i]
+		lbl.modulate.a = 0.0
+		var tw := create_tween(); tw.tween_property(lbl, "modulate:a", 1.0, 0.8)
+		var t := 0.0
+		while t < 4.2 and not skipped[0]:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("pause"): skipped[0] = true
+		if i == 1: Sfx.play("tree_land", 4.0, 0.5)
+	# camera fly-in over the shipwreck, then wake up on the beach
+	menu_cam.current = true
+	var sp := world.terrain.ship_pos
+	var start := sp + Vector3(-40, 25, 40)
+	menu_cam.global_position = start
+	menu_cam.look_at(sp + Vector3(0, 2, 0))
+	world.sky.cam = menu_cam
+	var tw2 := create_tween()
+	tw2.tween_property(bg, "color:a", 0.0, 2.0)
+	lbl.text = ""
+	if not skipped[0]:
+		var t2 := 0.0
+		while t2 < 6.0 and not skipped[0]:
+			await get_tree().process_frame
+			var d := get_process_delta_time()
+			t2 += d
+			var k := t2 / 6.0
+			menu_cam.global_position = start.lerp(player.global_position + Vector3(0, 1.6, 0), k * k * (3.0 - 2.0 * k))
+			menu_cam.look_at(sp.lerp(player.global_position + Vector3(0, 1.5, -10).rotated(Vector3.UP, player.yaw), k) + Vector3(0, 2, 0))
+			if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("pause"): skipped[0] = true
+	layer.queue_free()
+	_begin_play()
+	Game.toast(L.t("intro_goal"), "story")
+	await get_tree().create_timer(5.0).timeout
+	Game.toast(L.t("intro_tip"), "info")
+
+# --------------------------------------------------------------- ending
+func play_ending() -> void:
+	Game.in_menu = true
+	Game.flags["ended"] = true
+	Game.unlock("escape")
+	var hp := world.terrain.hangar_pos
+	var plane := Aircraft.new()
+	world.add_child(plane)
+	world._set_underground(false)
+	world.underground = false
+	Game.player_indoors = false
+	plane.global_position = Vector3(hp.x, world.terrain.get_height(hp.x, hp.z) + 0.2, hp.z - 6.0)
+	plane._yaw = PI; plane.rotation.y = PI
+	plane.auto_pilot = true
+	plane.speed = 20.0
+	var cam := Camera3D.new(); cam.far = 4000.0
+	world.add_child(cam); cam.current = true
+	world.sky.cam = cam
+	cam.global_position = Vector3(hp.x + 30, world.terrain.get_height(hp.x, hp.z) + 25, hp.z + 80)
+	var t := 0.0
+	while t < 14.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		cam.look_at(plane.global_position)
+		if t > 7.0: cam.global_position = cam.global_position.lerp(plane.global_position + Vector3(20, 10, 40), get_process_delta_time() * 0.6)
+	Game.save_game("ending")
+	var layer := CanvasLayer.new(); layer.layer = 15
+	var bg := ColorRect.new(); bg.color = Color(0, 0, 0, 0); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg); add_child(layer)
+	var tw := create_tween(); tw.tween_property(bg, "color:a", 1.0, 2.5)
+	await tw.finished
+	var vb := VBoxContainer.new(); vb.theme = UiKit.theme
+	vb.set_anchors_preset(Control.PRESET_CENTER)
+	vb.offset_left = -500; vb.offset_right = 500; vb.offset_top = -200; vb.offset_bottom = 200
+	vb.add_theme_constant_override("separation", 18)
+	bg.add_child(vb)
+	var h := UiKit.head(L.t("ending_head"), 56, UiKit.ACCENT); h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(h)
+	var tx := UiKit.label(L.t("ending_text") % Game.day, 22, UiKit.TEXT)
+	tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(tx)
+	var cr := UiKit.label(L.t("credits"), 16, UiKit.DIM); cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(cr)
+	var b := UiKit.button(L.t("main_menu"), func():
+		layer.queue_free(); plane.queue_free(); cam.queue_free(); back_to_menu(), 300)
+	var hb := HBoxContainer.new(); hb.alignment = BoxContainer.ALIGNMENT_CENTER; hb.add_child(b); vb.add_child(hb)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+# --------------------------------------------------------------- death
+func _on_died() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var layer := CanvasLayer.new(); layer.layer = 15
+	var bg := ColorRect.new(); bg.color = Color(0.1, 0.0, 0.0, 0.0); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg); add_child(layer)
+	var tw := create_tween(); tw.tween_property(bg, "color:a", 0.85, 1.5)
+	var vb := VBoxContainer.new(); vb.theme = UiKit.theme
+	vb.set_anchors_preset(Control.PRESET_CENTER)
+	vb.offset_left = -260; vb.offset_right = 260; vb.offset_top = -120; vb.offset_bottom = 160
+	vb.add_theme_constant_override("separation", 14)
+	bg.add_child(vb)
+	var h := UiKit.head(L.t("you_died"), 54, Color(0.95, 0.4, 0.35)); h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(h)
+	if Game.has_save(Game.slot):
+		vb.add_child(UiKit.button(L.t("load_last"), func(): layer.queue_free(); _load_slot(Game.slot), 520))
+	vb.add_child(UiKit.button(L.t("wake_beach"), func():
+		layer.queue_free()
+		player.revive_at(world.terrain.ship_beach + Vector3(0, 1, 0))
+		for k in player.inventory.keys():
+			if not k in ["axe", "knife", "flint"]: player.inventory.erase(k)
+		world.underground = false; Game.player_indoors = false; world._set_underground(false)
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED, 520))
+	vb.add_child(UiKit.button(L.t("main_menu"), func(): layer.queue_free(); player.revive_at(player.global_position); back_to_menu(), 520))
+
+# --------------------------------------------------------------- debug camera via URL hash (screenshots)
+var _dbg_done := false
+func _debug_hash() -> void:
+	if _dbg_done or not OS.has_feature("web") or world == null or world.terrain == null or menu == null: return
+	var h: String = str(JavaScriptBridge.eval("window.location.hash", true))
+	if h == "" or h == "null": _dbg_done = true; return
+	_dbg_done = true
+	var args := {}
+	for part in h.trim_prefix("#").split("&"):
+		var kv := part.split("=")
+		if kv.size() == 2: args[kv[0]] = kv[1]
+	if args.has("t"): Game.time_of_day = float(args.t)
+	if args.has("w"): world.sky.set_weather(args.w); world.sky.cloud_cover = {"clear": 0.18, "cloudy": 0.6, "rain": 0.85, "storm": 0.97}.get(args.w, 0.3)
+	if args.has("tour"):
+		args["play"] = "beach"
+	if args.has("play"):
+		Game.slot = 3
+		menu.queue_free(); menu = null
+		_world_dirty = true
+		var spot: String = args.play
+		var t := world.terrain
+		var pos := t.ship_beach + Vector3(2, 1, -6)
+		match spot:
+			"plane": pos = t.plane_pos + Vector3(10, 1, 12)
+			"temple": pos = t.temple_pos + Vector3(0, 1, 40).rotated(Vector3.UP, atan2(-t.temple_pos.x, -t.temple_pos.z))
+			"cave": pos = t.cave_pos + Vector3(0, 1, 10)
+			"peak": pos = t.peak_world + Vector3(25, 2, 25)
+			"camp": pos = t.camp_pos + Vector3(30, 1, 20)
+			"lake": pos = Vector3(Terrain.LAKE_POS.x + 60, 0, Terrain.LAKE_POS.y + 130)
+			"forest": pos = Vector3(200, 0, 100)
+			"cabin": pos = t.cabin_pos + Vector3(4, 1, -10)
+		pos.y = t.get_height(pos.x, pos.z) + 1.0
+		player.global_position = pos
+		if args.has("yaw"): player.yaw = float(args.yaw)
+		if args.has("pitch"): player.pitch = float(args.pitch)
+		if args.has("inv"):
+			for it in Items.ITEMS.keys(): player.inventory[it] = Items.stack_of(it)
+		_begin_play()
+		Game.time_of_day = float(args.get("t", 10.0))
+		if args.has("tour"): _tour(String(args.tour).split(","), float(args.get("dt", 8.0)))
+
+func _tour(spots: PackedStringArray, dt: float) -> void:
+	var t := world.terrain
+	for spot in spots:
+		var parts := spot.split(":")
+		var name_ := parts[0]
+		var pos := t.ship_beach + Vector3(2, 1, -6)
+		var yaw := PI * 0.9
+		match name_:
+			"plane": pos = t.plane_pos + Vector3(14, 1, 14); yaw = PI * 0.25
+			"temple": pos = t.temple_pos + Vector3(-30, 1, 30); yaw = -PI * 0.25
+			"cave": pos = t.cave_pos + Vector3(0, 1, 14); yaw = 0.0
+			"peak": pos = t.peak_world + Vector3(30, 2, 30); yaw = PI * 0.25
+			"camp": pos = t.camp_pos + Vector3(25, 1, 25); yaw = PI * 0.25
+			"lake": pos = Vector3(Terrain.LAKE_POS.x + 40, 0, Terrain.LAKE_POS.y + 120); yaw = 0.3
+			"forest": pos = Vector3(200, 0, 100); yaw = 0.0
+			"cabin": pos = t.cabin_pos + Vector3(4, 1, -12); yaw = PI
+			"ship": pos = t.ship_pos + Vector3(-30, 1, -25); yaw = -PI * 0.75
+			"hangar": pos = t.hangar_pos + Vector3(0, 1, 25); yaw = 0.0
+			"meadow": pos = Vector3(330, 0, 330); yaw = 0.2
+			"underground": pos = world.landmarks.cave_entry_point; yaw = 0.0
+			"bunker": pos = world.landmarks.bunker_spawn + Vector3(0, 0, 4); yaw = 0.0
+			"hangarin": pos = world.landmarks.bunker_spawn + Vector3(0, -10, -60); yaw = PI
+		if parts.size() > 1: yaw = float(parts[1])
+		if parts.size() > 2: Game.time_of_day = float(parts[2])
+		var under := name_ in ["underground", "bunker", "hangarin"]
+		world.underground = under; Game.player_indoors = under; world._set_underground(under)
+		if under and name_ != "underground": world.open_bunker_door(false)
+		if not under: pos.y = t.get_height(pos.x, pos.z) + 1.0
+		player.global_position = pos
+		player.velocity = Vector3.ZERO
+		player.yaw = yaw
+		player.pitch = -0.05
+		print("TOUR ", name_)
+		await get_tree().create_timer(dt).timeout
