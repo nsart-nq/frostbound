@@ -441,7 +441,7 @@ func _tour(spots: PackedStringArray, dt: float) -> void:
 			"plane": pos = t.plane_pos + Vector3(14, 1, 14); yaw = PI * 0.25
 			"temple": pos = t.temple_pos + Vector3(-30, 1, 30); yaw = -PI * 0.25
 			"cave": pos = t.cave_pos + Vector3(0, 1, 14); yaw = 0.0
-			"peak": pos = t.peak_world + Vector3(30, 2, 30); yaw = PI * 0.25
+			"peak": pos = t.peak_world + Vector3(6, 2, 6); yaw = PI * 0.25
 			"camp": pos = t.camp_pos + Vector3(25, 1, 25); yaw = PI * 0.25
 			"lake": pos = Vector3(Terrain.LAKE_POS.x + 40, 0, Terrain.LAKE_POS.y + 120); yaw = 0.3
 			"forest": pos = Vector3(200, 0, 100); yaw = 0.0
@@ -452,6 +452,17 @@ func _tour(spots: PackedStringArray, dt: float) -> void:
 			"underground": pos = world.landmarks.cave_entry_point; yaw = 0.0
 			"bunker": pos = world.landmarks.bunker_spawn + Vector3(0, 0, 4); yaw = 0.0
 			"hangarin": pos = world.landmarks.bunker_plane.global_position + Vector3(6, 1.5, 16); yaw = 0.3
+			"zoo":
+				pos = Vector3(330, 0, 300); yaw = 0.0
+				if not Game.flags.has("dbg_zoo"):
+					Game.flags["dbg_zoo"] = true
+					var specs := [["deer", Vector3(-4, 0, -9)], ["wolf", Vector3(1, 0, -7)], ["bear", Vector3(6, 0, -12)], ["creature", Vector3(-1, 0, -13)], ["rabbit", Vector3(2.5, 0, -4)]]
+					for sp in specs:
+						var cp: Vector3 = pos + sp[1]
+						cp.y = t.get_height(cp.x, cp.z) + 0.2
+						var c := Creature.new(); c.setup(sp[0], cp)
+						world.add_child(c); c.rotation.y = 2.4
+						c.set_physics_process(false); c.set_process(false)
 			"base":
 				pos = Vector3(330, 0, 300); yaw = 0.0
 				if not Game.flags.has("dbg_base"):

@@ -128,6 +128,8 @@ void fragment() {
 		col += a.rgb * fw[l];
 		rough += ROUGH[l] * fw[l];
 	}
+	// snow and sand are very bright photos: keep them below clipping
+	col *= 1.0 - fw[5] * 0.16 - fw[6] * 0.22;
 	// macro variation breaks repetition at distance
 	col *= 0.82 + 0.36 * n1 * (0.6 + 0.4 * n2);
 	col = mix(col, col * vec3(1.08, 1.0, 0.86), smoothstep(0.55, 0.85, n2) * 0.35 * (fw[0] + fw[1]));
@@ -142,12 +144,15 @@ void fragment() {
 	float under = wl - wpos.y;
 	float uw = clamp(under * 2.0, 0.0, 1.0);
 	col *= mix(1.0, 0.55, uw);
+	// snow glitter: tiny sparkles catching the sun
+	float glit = step(0.985, texture(noise_tex, wpos.xz * 3.1 + floor(CAMERA_POSITION_WORLD.xz * 0.5) * 0.01).r) * fw[5];
 	ALBEDO = col;
+	EMISSION = vec3(glit * 1.2) * clamp(g_rays, 0.0, 1.0) * (1.0 - smoothstep(10.0, 40.0, dist));
 	if (uw > 0.0) {
 		float ca = texture(noise_tex, wpos.xz * 0.35 + TIME * vec2(0.05, 0.03)).r;
 		float cb = texture(noise_tex, wpos.xz * 0.29 - TIME * vec2(0.03, 0.045) + 0.5).r;
 		float caust = pow(clamp(1.0 - abs(ca - cb) * 3.0, 0.0, 1.0), 5.0);
-		EMISSION = col * caust * uw * (1.0 - smoothstep(1.5, 7.0, under)) * clamp(g_rays, 0.0, 1.0) * 1.6;
+		EMISSION += col * caust * uw * (1.0 - smoothstep(1.5, 7.0, under)) * clamp(g_rays, 0.0, 1.0) * 1.6;
 	}
 	ROUGHNESS = clamp(rough - wet * 0.35 - uw * 0.4, 0.05, 1.0);
 	SPECULAR = mix(0.35, 0.5, fw[5]);

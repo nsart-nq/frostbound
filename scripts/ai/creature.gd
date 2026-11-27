@@ -60,11 +60,16 @@ func _ready() -> void:
 func _limb(parent: Node3D, from: Vector3, to: Vector3, r: float, col: Color) -> Node3D:
 	var pivot := Node3D.new(); pivot.position = from
 	var mb := Mk.MB.new()
-	mb.cyl(Vector3.ZERO, to - from, r, r * 0.7, 6, col, col.darkened(0.2))
-	var mi := MeshInstance3D.new(); mi.mesh = mb.commit(null, Mk.vc_mat(0.85))
+	mb.cyl(Vector3.ZERO, to - from, r, r * 0.7, 8, col, col.darkened(0.2))
+	var mi := MeshInstance3D.new(); mi.mesh = mb.commit(null, _skin_mat(), true)
 	pivot.add_child(mi)
 	parent.add_child(pivot)
 	return pivot
+
+func _skin_mat() -> Material:
+	if species == "creature":
+		return Mk.tex_mat("bark_pine", 1.5, 0.75, 0.0, true, 2.4)
+	return Mk.tex_mat("fur", 3.0, 0.95, 0.0, true, 1.45)
 
 func _build_visual() -> void:
 	var mb := Mk.MB.new()
@@ -73,7 +78,7 @@ func _build_visual() -> void:
 	match species:
 		"deer":
 			var c := Color(0.45, 0.32, 0.2)
-			mb.blob(Vector3(0, 1.15, 0), Vector3(0.32, 0.36, 0.75), c, 5, 8, nz, 0.08)
+			mb.blob(Vector3(0, 1.15, 0), Vector3(0.32, 0.36, 0.75), c, 8, 12, nz, 0.08)
 			mb.cyl(Vector3(0, 1.3, -0.6), Vector3(0, 1.75, -0.85), 0.14, 0.1, 6, c, c)
 			mb.blob(Vector3(0, 1.8, -0.98), Vector3(0.12, 0.13, 0.25), c.darkened(0.1), 4, 6, null, 0.0)
 			mb.blob(Vector3(0, 1.15, 0.72), Vector3(0.1, 0.12, 0.08), Color(0.9, 0.88, 0.82), 3, 5, null, 0.0)
@@ -94,7 +99,7 @@ func _build_visual() -> void:
 			mb.blob(Vector3(0, 0.25, 0.22), Vector3(0.05, 0.05, 0.05), Color(0.95, 0.95, 0.95), 3, 4, null, 0.0)
 		"wolf":
 			var c3 := Color(0.42, 0.42, 0.4)
-			mb.blob(Vector3(0, 0.75, 0), Vector3(0.25, 0.3, 0.65), c3, 5, 8, nz, 0.12)
+			mb.blob(Vector3(0, 0.75, 0), Vector3(0.25, 0.3, 0.65), c3, 8, 12, nz, 0.12)
 			mb.blob(Vector3(0, 0.95, -0.72), Vector3(0.18, 0.18, 0.2), c3.lightened(0.05), 4, 6, null, 0.0)
 			mb.cyl(Vector3(0, 0.9, -0.85), Vector3(0, 0.85, -1.12), 0.08, 0.05, 6, c3.darkened(0.1))
 			for sd in [-1.0, 1.0]:
@@ -108,7 +113,7 @@ func _build_visual() -> void:
 			var emi := MeshInstance3D.new(); emi.mesh = eye.commit(null, Mk.glow_mat(Color(1.0, 0.75, 0.3), 1.5)); visual.add_child(emi)
 		"bear":
 			var c4 := Color(0.28, 0.2, 0.14)
-			mb.blob(Vector3(0, 1.1, 0), Vector3(0.6, 0.65, 1.0), c4, 6, 9, nz, 0.12)
+			mb.blob(Vector3(0, 1.1, 0), Vector3(0.6, 0.65, 1.0), c4, 9, 13, nz, 0.12)
 			mb.blob(Vector3(0, 1.35, -0.4), Vector3(0.55, 0.55, 0.5), c4, 5, 8, nz, 0.1)
 			mb.blob(Vector3(0, 1.35, -1.1), Vector3(0.32, 0.3, 0.35), c4.lightened(0.05), 5, 7, null, 0.0)
 			mb.blob(Vector3(0, 1.25, -1.4), Vector3(0.15, 0.13, 0.15), c4.lightened(0.15), 4, 6, null, 0.0)
@@ -132,7 +137,7 @@ func _build_visual() -> void:
 			eye2.blob(Vector3(0.07, 1.95, -0.25), Vector3.ONE * 0.035, Color.WHITE, 2, 4, null, 0.0)
 			var emi2 := MeshInstance3D.new(); emi2.mesh = eye2.commit(null, Mk.glow_mat(Color(0.3, 1.0, 0.85), 3.0)); visual.add_child(emi2)
 	var mi := MeshInstance3D.new()
-	mi.mesh = mb.commit(null, Mk.vc_mat(0.9))
+	mi.mesh = mb.commit(null, _skin_mat(), true)
 	visual.add_child(mi)
 
 func is_hostile() -> bool:

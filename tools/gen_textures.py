@@ -201,3 +201,39 @@ def make_far(name, grow=10, out_size=None):
 
 if __name__ == "__main__" and "far" in __import__("sys").argv:
     make_far("spruce_branch", 12, (512, 256)); make_far("birch_leaves", 10, (512, 512))
+
+def fur(S=512):
+    """Tileable fur: many short strands with a dominant direction (+ normal map)."""
+    rr = random.Random(11)
+    ss = 2; s = S * ss
+    col = Image.new("L", (s, s), 128); d = ImageDraw.Draw(col)
+    hei = Image.new("L", (s, s), 90); dh = ImageDraw.Draw(hei)
+    for i in range(26000):
+        x = rr.uniform(0, s); y = rr.uniform(0, s)
+        L = rr.uniform(14, 34) * ss; a = math.pi / 2 + rr.uniform(-0.35, 0.35)
+        v = int(rr.uniform(70, 200)); hv = int(rr.uniform(120, 255))
+        for ox in (0, -s, s):
+            for oy in (0, -s, s):
+                d.line([(x + ox, y + oy), (x + ox + math.cos(a) * L, y + oy + math.sin(a) * L)], fill=v, width=ss)
+                dh.line([(x + ox, y + oy), (x + ox + math.cos(a) * L, y + oy + math.sin(a) * L)], fill=hv, width=ss)
+    col = col.resize((S, S), Image.LANCZOS); hei = hei.resize((S, S), Image.LANCZOS)
+    Image.merge("RGB", (col, col, col)).save(f"{OUT}/fur_albedo.jpg", quality=92)
+    to_normal(hei.filter(ImageFilter.GaussianBlur(0.7)), 3.0).save(f"{OUT}/fur_normal.jpg", quality=95)
+    print("fur")
+
+def fabric(S=512):
+    """Tileable woven jacket fabric."""
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
+    warp = np.sin(xx / S * math.tau * 64) * 0.5 + 0.5
+    weft = np.sin(yy / S * math.tau * 64) * 0.5 + 0.5
+    check = ((np.floor(xx / S * 64) + np.floor(yy / S * 64)) % 2)
+    h = np.where(check > 0, warp, weft)
+    noise = ndimage.gaussian_filter(np.random.default_rng(4).normal(0, 1, (S, S)), 1.5, mode="wrap")
+    v = 0.72 + h * 0.22 + noise * 0.05
+    img = np.dstack((v, v, v)) * 255
+    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGB").save(f"{OUT}/fabric_albedo.jpg", quality=92)
+    to_normal(Image.fromarray(np.clip(h * 255, 0, 255).astype(np.uint8), "L"), 2.0).save(f"{OUT}/fabric_normal.jpg", quality=95)
+    print("fabric")
+
+if __name__ == "__main__" and "fur" in __import__("sys").argv:
+    fur(); fabric()

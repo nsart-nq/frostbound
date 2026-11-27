@@ -31,6 +31,15 @@ func _ready() -> void:
 	var cn := FastNoiseLite.new(); cn.frequency = 0.012; cn.fractal_octaves = 5
 	ct.noise = cn
 	sky_mat.set_shader_parameter("cloud_tex", ct)
+	var n3 := NoiseTexture3D.new()
+	n3.width = 64; n3.height = 64; n3.depth = 64; n3.seamless = true
+	var cn3 := FastNoiseLite.new(); cn3.noise_type = FastNoiseLite.TYPE_CELLULAR; cn3.frequency = 0.06
+	cn3.fractal_type = FastNoiseLite.FRACTAL_FBM; cn3.fractal_octaves = 3
+	cn3.cellular_return_type = FastNoiseLite.RETURN_DISTANCE; cn3.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
+	n3.noise = cn3
+	n3.invert = true
+	sky_mat.set_shader_parameter("cloud_noise", n3)
+	sky_mat.set_shader_parameter("volumetric", Game.quality >= 1)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -65,8 +74,8 @@ func _ready() -> void:
 	hi_fx = RenderingServer.get_current_rendering_method() == "forward_plus"
 	if hi_fx:
 		env.ssao_enabled = true
-		env.ssao_radius = 1.6
-		env.ssao_intensity = 1.4
+		env.ssao_radius = 1.0
+		env.ssao_intensity = 0.9
 		env.ssao_power = 1.6
 		env.ssao_detail = 0.6
 		env.ssil_enabled = Game.quality >= 2
@@ -223,11 +232,13 @@ func _process(delta: float) -> void:
 	if lightning_t > 0.0: flash = 3.0 * (sin(lightning_t * 60.0) * 0.5 + 0.5)
 	if daylight > 0.35:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		env.ambient_light_energy = (0.95 + sunset * 0.35) * (1.0 - storm * 0.3) + flash
+		env.ambient_light_sky_contribution = lerpf(0.6, 0.85, smoothstep(0.1, 0.5, sun_dir.y))
+		env.ambient_light_color = Color(0.55, 0.6, 0.72).lerp(Color(0.75, 0.62, 0.58), sunset)
+		env.ambient_light_energy = (0.95 + sunset * 0.25) * (1.0 - storm * 0.3) + flash
 	else:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.2, 0.25, 0.4).lerp(Color(0.5, 0.55, 0.65), daylight / 0.35)
-		env.ambient_light_energy = 1.3 + flash
+		env.ambient_light_color = Color(0.2, 0.25, 0.4).lerp(Color(0.62, 0.6, 0.68), daylight / 0.35)
+		env.ambient_light_energy = 1.4 + flash
 	var fog_day := Color(0.58, 0.68, 0.82).lerp(Color(0.92, 0.66, 0.46), sunset * 0.7)
 	var fog_col := Color(0.05, 0.07, 0.12).lerp(fog_day, daylight).lerp(Color(0.35, 0.37, 0.4) * (0.2 + daylight), storm * 0.7)
 	env.fog_light_color = fog_col
@@ -236,7 +247,7 @@ func _process(delta: float) -> void:
 	env.fog_sun_scatter = 0.35 * daylight * (1.0 - storm)
 	env.fog_height = 40.0
 	env.fog_height_density = 0.003
-	env.tonemap_exposure = lerpf(1.5, 1.0, daylight)
+	env.tonemap_exposure = lerpf(1.5, 0.9, daylight)
 	if hi_fx:
 		sun.light_energy *= 0.8
 		env.tonemap_exposure *= 0.82

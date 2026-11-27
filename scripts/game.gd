@@ -207,6 +207,13 @@ func delete_save(s: int) -> void:
 
 func apply_quality() -> void:
 	var vp := get_viewport()
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		# MSAA would hide the depth texture used by water reflections; use FXAA instead
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		vp.scaling_3d_scale = 0.8 if quality == 0 else 1.0
+		RenderingServer.directional_shadow_atlas_set_size(2048 if quality == 0 else 4096, true)
+		return
 	match quality:
 		0:
 			vp.msaa_3d = Viewport.MSAA_DISABLED

@@ -366,19 +366,25 @@ func rock(variant: int = 0, lod: int = 0) -> ArrayMesh:
 	return mb.commit(null, rock_mat(0.7))
 
 func bush(variant: int = 0, berries: bool = false) -> ArrayMesh:
+	## low shrub (blueberry / willow scrub) from leaf cards
 	var rng := RandomNumberGenerator.new(); rng.seed = 77 + variant
 	var mb := MB.new()
-	var nz := FastNoiseLite.new(); nz.seed = variant; nz.frequency = 1.5
-	for i in 4:
-		var c := Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.25, 0.55), rng.randf_range(-0.4, 0.4))
-		mb.blob(c, Vector3(0.55, 0.45, 0.55) * rng.randf_range(0.8, 1.15), Color(0.2, 0.32, 0.12, 0.8), 4, 7, nz, 0.4)
-	var m := mb.commit(null, nature_mat(0.8, 0.8, 0.85))
+	for i in 9:
+		var a := rng.randf() * TAU
+		var d := Vector3(cos(a), 0, sin(a))
+		var sz := rng.randf_range(0.9, 1.3)
+		var base := d * rng.randf_range(0.0, 0.25)
+		var tip := d * sz * 0.45 + Vector3(0, sz * 0.95, 0)
+		var side := d.cross(Vector3.UP).normalized()
+		var nrm := (d * 0.5 + Vector3.UP * 0.8).normalized()
+		card(mb, base, tip, side, sz * 0.9, sz * 1.1, 0.05, 0.55, nrm, Rect2(0, 0, 1, 1), 1, false, true)
+	var m := mb.commit(null, foliage_mat("birch_leaves", 0.6, 0.8, 0.9, 0.45, 0.8))
 	if berries:
 		var bm := MB.new()
-		for i in 16:
-			var a := rng.randf() * TAU; var r := rng.randf_range(0.45, 0.65)
-			bm.blob(Vector3(cos(a) * r, rng.randf_range(0.3, 0.8), sin(a) * r), Vector3.ONE * 0.06, Color(0.55, 0.05, 0.12), 3, 4, null, 0.0)
-		bm.commit(m, vc_mat(0.4))
+		for i in 22:
+			var a2 := rng.randf() * TAU; var r := rng.randf_range(0.25, 0.6)
+			bm.blob(Vector3(cos(a2) * r, rng.randf_range(0.35, 0.85), sin(a2) * r), Vector3.ONE * 0.05, Color(0.25, 0.3, 0.6) if variant % 2 == 0 else Color(0.6, 0.06, 0.12), 3, 4, null, 0.0)
+		bm.commit(m, vc_mat(0.35))
 	return m
 
 var _fern_rects: Array = []
@@ -558,10 +564,10 @@ func knife() -> ArrayMesh:
 func arm() -> ArrayMesh:
 	## sleeve + glove, pointing along -Z, unit length (scaled at runtime)
 	var mb := MB.new()
-	var jacket := Color(0.55, 0.22, 0.12)
-	mb.cyl(Vector3(0, 0, -0.08), Vector3(0, 0, -1.0), 0.045, 0.06, 8, jacket.darkened(0.1), jacket)
-	mb.cyl(Vector3(0, 0, -0.06), Vector3(0, 0, -0.13), 0.05, 0.05, 8, jacket.darkened(0.3), jacket.darkened(0.3))
-	var m := mb.commit(null, vc_mat(0.9))
+	var jacket := Color(0.62, 0.24, 0.13)
+	mb.cyl(Vector3(0, 0, -0.08), Vector3(0, 0, -1.0), 0.045, 0.06, 10, jacket.darkened(0.1), jacket)
+	mb.cyl(Vector3(0, 0, -0.06), Vector3(0, 0, -0.13), 0.05, 0.05, 10, jacket.darkened(0.3), jacket.darkened(0.3))
+	var m := mb.commit(null, tex_mat("fabric", 8.0, 0.95, 0.0, false, 1.3), true)
 	var g := MB.new()
 	g.blob(Vector3(0, 0, -0.02), Vector3(0.042, 0.035, 0.06), Color(0.24, 0.2, 0.16), 4, 7, null, 0.0)
 	g.commit(m, vc_mat(0.8))

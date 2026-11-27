@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, cull_disabled, diffuse_burley, specular_schlick_ggx, depth_draw_always;
+render_mode blend_mix, cull_disabled, diffuse_burley, specular_schlick_ggx, depth_draw_opaque;
 
 // Ocean / lake: gerstner-like waves, screen-space reflections of the scene,
 // refraction of the shallow bottom, depth tint and shoreline foam.
