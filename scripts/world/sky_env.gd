@@ -20,6 +20,7 @@ var _target_cloud := 0.3
 var _target_rain := 0.0
 var _target_wind := 0.6
 var cam: Camera3D
+var hi_fx := false
 
 func _ready() -> void:
 	RenderingServer.global_shader_parameter_set("g_snow_line", Terrain.SNOW_LINE)
@@ -60,6 +61,25 @@ func _ready() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.12
 	env.adjustment_saturation = 1.18
+	hi_fx = RenderingServer.get_current_rendering_method() == "forward_plus"
+	if hi_fx:
+		env.ssao_enabled = true
+		env.ssao_radius = 1.6
+		env.ssao_intensity = 1.4
+		env.ssao_power = 1.6
+		env.ssao_detail = 0.6
+		env.ssil_enabled = Game.quality >= 2
+		env.ssil_intensity = 0.8
+		env.volumetric_fog_enabled = Game.quality >= 1
+		env.volumetric_fog_density = 0.006
+		env.volumetric_fog_albedo = Color(0.85, 0.9, 1.0)
+		env.volumetric_fog_anisotropy = 0.65
+		env.volumetric_fog_length = 180.0
+		env.volumetric_fog_detail_spread = 2.0
+		env.volumetric_fog_ambient_inject = 0.4
+		env.volumetric_fog_sky_affect = 0.0
+		env.fog_density = 0.0005
+		env.sdfgi_enabled = false
 	world_env = WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
@@ -196,7 +216,14 @@ func _process(delta: float) -> void:
 	env.fog_density = 0.0007 + cloud_cover * 0.0006 + rain_amount * 0.0022 + alt_snow * 0.0006 * (0.3 + cloud_cover)
 	env.fog_height = 40.0
 	env.fog_height_density = 0.003
-	env.tonemap_exposure = lerpf(1.5, 0.92, daylight)
+	env.tonemap_exposure = lerpf(1.5, 1.0, daylight)
+	if hi_fx:
+		sun.light_energy *= 0.8
+		env.tonemap_exposure *= 0.82
+		env.fog_density *= 0.55
+		env.volumetric_fog_density = 0.0015 + cloud_cover * 0.002 + rain_amount * 0.012 + alt_snow * 0.008 + (1.0 - daylight) * 0.002
+		env.volumetric_fog_albedo = fog_col.lerp(Color(0.9, 0.92, 0.95), 0.4)
+		env.volumetric_fog_emission = Color(0, 0, 0)
 	if Game.world and Game.world.underground:
 		sun.light_energy = 0.0
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -205,6 +232,9 @@ func _process(delta: float) -> void:
 		env.fog_light_color = Color(0.02, 0.02, 0.03)
 		env.fog_density = 0.012
 		env.fog_height_density = 0.0
+		if hi_fx:
+			env.volumetric_fog_density = 0.02
+			env.volumetric_fog_albedo = Color(0.3, 0.3, 0.32)
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0.0, 0.0, 0.0)
 		env.tonemap_exposure = 1.1

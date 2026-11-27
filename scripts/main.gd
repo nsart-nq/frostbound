@@ -40,7 +40,7 @@ func _shot_tour(spots: PackedStringArray) -> void:
 		if parts.size() > 1 and parts[1] == "x": pass
 		for i in 40: await get_tree().process_frame
 		var img := get_viewport().get_texture().get_image()
-		img.save_png("/tmp/shots/g_%s.png" % spot.replace(":", "_"))
+		img.save_png("/tmp/shots/%s%s.png" % ["v_" if RenderingServer.get_current_rendering_method() == "forward_plus" else "g_", spot.replace(":", "_")])
 		print("SHOT ", spot)
 	get_tree().quit()
 

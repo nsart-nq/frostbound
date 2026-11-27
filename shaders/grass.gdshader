@@ -10,8 +10,8 @@ uniform vec2 terrain_origin = vec2(-1024.0);
 uniform float terrain_size = 2048.0;
 uniform float terrain_res = 513.0;
 uniform float patch_size = 96.0;
-uniform vec3 base_col : source_color = vec3(0.16, 0.24, 0.07);
-uniform vec3 tip_col : source_color = vec3(0.52, 0.56, 0.24);
+uniform vec3 base_col = vec3(0.13, 0.23, 0.07);
+uniform vec3 tip_col = vec3(0.40, 0.50, 0.19);
 
 varying float v_t;
 varying float v_fade;
@@ -63,5 +63,7 @@ void fragment() {
 	BACKLIGHT = vec3(0.25, 0.3, 0.1) * v_t;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.08;
-	if (!FRONT_FACING) { NORMAL = -NORMAL; }
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	AO = 1.0;
+	AO_LIGHT_AFFECT = 0.0;
 }

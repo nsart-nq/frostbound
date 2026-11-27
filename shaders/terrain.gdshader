@@ -28,7 +28,7 @@ void fragment() {
 	vec4 mask = texture(mask_tex, muv);
 	float slope = 1.0 - wnorm.y;
 
-	vec3 meadow = mix(vec3(0.24, 0.29, 0.11), vec3(0.37, 0.36, 0.15), smoothstep(0.3, 0.75, n1));
+	vec3 meadow = mix(vec3(0.21, 0.29, 0.10), vec3(0.31, 0.35, 0.13), smoothstep(0.3, 0.75, n1));
 	meadow = mix(meadow, vec3(0.42, 0.33, 0.16), smoothstep(0.62, 0.8, n2) * 0.45); // dry patches
 	vec3 moss = mix(vec3(0.14, 0.17, 0.07), vec3(0.20, 0.21, 0.09), n2);
 	vec3 needles = mix(vec3(0.17, 0.12, 0.07), vec3(0.25, 0.18, 0.10), n3);
@@ -42,6 +42,11 @@ void fragment() {
 	vec3 rock = mix(vec3(0.30, 0.30, 0.31), vec3(0.47, 0.45, 0.42), smoothstep(0.3, 0.7, n2));
 	rock = mix(rock, vec3(0.22, 0.21, 0.21), smoothstep(0.55, 0.8, n3) * 0.6);
 	rock *= 0.8 + 0.4 * n4;
+	// sedimentary banding on cliffs
+	float strata = sin(wpos.y * 1.7 + n2 * 6.0 + n1 * 10.0) * 0.5 + 0.5;
+	float strata2 = sin(wpos.y * 5.3 + n3 * 4.0) * 0.5 + 0.5;
+	rock *= 0.78 + strata * 0.22 + strata2 * 0.08;
+	rock = mix(rock, rock * vec3(1.08, 0.98, 0.9), smoothstep(0.6, 0.9, n1) * 0.5); // iron stains
 	float rock_w = smoothstep(0.26, 0.42, slope + (n3 - 0.5) * 0.22);
 	// high alpine: bare rock & gravel above the tree line
 	float alpine = smoothstep(g_snow_line - 120.0, g_snow_line - 30.0, wpos.y + (n1 - 0.5) * 50.0);

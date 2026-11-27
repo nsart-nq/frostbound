@@ -311,6 +311,61 @@ func fern() -> ArrayMesh:
 		mb.ftri(Vector3(0, 0.05, 0), tip, mid - s, col)
 	return mb.commit(null, nature_mat(1.5, 0.5, 0.8))
 
+func fireweed() -> ArrayMesh:
+	## Alaska's iconic pink wildflower: tall stalks with a spike of blossoms
+	var rng := RandomNumberGenerator.new(); rng.seed = 41
+	var mb := MB.new()
+	var fl := MB.new()
+	for i in 7:
+		var base := Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))
+		var h := rng.randf_range(0.7, 1.25)
+		var top := base + Vector3(rng.randf_range(-0.08, 0.08), h, rng.randf_range(-0.08, 0.08))
+		mb.cyl(base, top, 0.012, 0.008, 4, Color(0.25, 0.35, 0.12, 0.3), Color(0.35, 0.3, 0.15, 1.0), false)
+		for k in 4:
+			var t := 0.25 + k * 0.15
+			var lp := base.lerp(top, t)
+			var a := rng.randf() * TAU
+			mb.ftri(lp, lp + Vector3(cos(a) * 0.16, 0.05, sin(a) * 0.16), lp + Vector3(cos(a + 0.4) * 0.1, 0.09, sin(a + 0.4) * 0.1), Color(0.22, 0.36, 0.12, 0.7))
+		for k in 7:
+			var t2 := 0.62 + k * 0.055
+			var bp := base.lerp(top, t2)
+			var a2 := rng.randf() * TAU
+			var r := 0.05 * (1.0 - (t2 - 0.62) * 1.6) + 0.015
+			var pink := Color(0.85, 0.28, 0.55).lerp(Color(0.72, 0.2, 0.5), rng.randf())
+			fl.blob(bp + Vector3(cos(a2) * r, 0, sin(a2) * r), Vector3.ONE * (0.03 + r * 0.25), pink, 2, 4, null, 0.0)
+	var m := mb.commit(null, nature_mat(1.6, 0.0, 0.8))
+	fl.commit(m, nature_mat(1.6, 0.0, 0.6))
+	return m
+
+func fallen_log(variant: int = 0) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new(); rng.seed = 300 + variant
+	var mb := MB.new()
+	var L := rng.randf_range(5.0, 8.0)
+	var bark := Color(0.30, 0.24, 0.18)
+	mb.cyl(Vector3(-L * 0.5, 0.25, 0), Vector3(L * 0.5, 0.22, 0.2), 0.3, 0.22, 8, bark, bark.darkened(0.1), true)
+	for i in 3:
+		var x := rng.randf_range(-L * 0.4, L * 0.4)
+		mb.cyl(Vector3(x, 0.35, 0), Vector3(x + rng.randf_range(-0.4, 0.4), 1.0, rng.randf_range(-0.6, 0.6)), 0.05, 0.02, 4, bark)
+	var nz := FastNoiseLite.new(); nz.frequency = 2.0
+	for i in 5:
+		var x2 := rng.randf_range(-L * 0.45, L * 0.45)
+		mb.blob(Vector3(x2, 0.48, 0.05), Vector3(rng.randf_range(0.3, 0.7), 0.08, 0.22), Color(0.22, 0.34, 0.1), 3, 6, nz, 0.3)
+	return mb.commit(null, nature_mat(0.0, 1.0, 0.95))
+
+func stump() -> ArrayMesh:
+	var mb := MB.new()
+	mb.cyl(Vector3(0, -0.2, 0), Vector3(0, 0.45, 0), 0.38, 0.32, 8, Color(0.3, 0.23, 0.17), Color(0.32, 0.25, 0.18), false)
+	mb.cyl(Vector3(0, 0.44, 0), Vector3(0, 0.46, 0), 0.31, 0.31, 8, Color(0.62, 0.5, 0.34), Color(0.62, 0.5, 0.34), true)
+	return mb.commit(null, nature_mat(0.0, 1.0, 0.9))
+
+func bird() -> ArrayMesh:
+	var mb := MB.new()
+	var c := Color(0.85, 0.86, 0.88)
+	mb.ftri(Vector3(0, 0, -0.25), Vector3(0.05, 0, 0.2), Vector3(-0.05, 0, 0.2), c)
+	mb.ftri(Vector3(0, 0, -0.05), Vector3(0.6, 0.08, 0.05), Vector3(0, 0, 0.1), c)
+	mb.ftri(Vector3(0, 0, -0.05), Vector3(0, 0, 0.1), Vector3(-0.6, 0.08, 0.05), c)
+	return mb.commit(null, nature_mat(0.0, 0.0, 0.8))
+
 func grass_clump() -> ArrayMesh:
 	var mb := MB.new()
 	var rng := RandomNumberGenerator.new(); rng.seed = 5

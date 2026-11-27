@@ -12,6 +12,9 @@ const T_ROCK := 3
 const T_BUSH := 4
 const T_BERRY := 5
 const T_FERN := 6
+const T_FLOWER := 7
+const T_FALLEN := 8
+const T_STUMP := 9
 
 var terrain: Terrain
 var trees: Array = []          # each: {p, t, s, r, v, alive, hp, chunk, idx}
@@ -45,6 +48,9 @@ func build(t: Terrain, seed_v: int) -> void:
 		meshes["%d|0|%d" % [T_BUSH, v]] = Mk.bush(v, false)
 		meshes["%d|0|%d" % [T_BERRY, v]] = Mk.bush(v, true)
 		meshes["%d|0|%d" % [T_FERN, v]] = Mk.fern()
+		meshes["%d|0|%d" % [T_FLOWER, v]] = Mk.fireweed()
+		meshes["%d|0|%d" % [T_FALLEN, v]] = Mk.fallen_log(v)
+		meshes["%d|0|%d" % [T_STUMP, v]] = Mk.stump()
 	_scatter()
 	_build_multimeshes()
 	_build_grass()
@@ -56,6 +62,7 @@ func _add(type: int, p: Vector3, s: float, variant: int) -> void:
 	var hp := 100.0
 	if type == T_BIRCH: hp = 70.0
 	elif type == T_DEAD: hp = 45.0
+	elif type == T_FALLEN: hp = 35.0
 	var tr := {"p": p, "t": type, "s": s, "r": _rng.randf() * TAU, "v": variant, "hp": hp, "chunk": key, "c": _rng.randf()}
 	trees.append(tr)
 	if not chunk_items.has(key): chunk_items[key] = []
@@ -84,6 +91,16 @@ func _scatter() -> void:
 					_add(type, Vector3(x, h - 0.15, z), sc, _rng.randi() % VARIANTS)
 					continue
 			# undergrowth & rocks
+			var meadow := 1.0 - dens
+			if h < 160.0 and nrm.y > 0.85 and meadow > 0.55 and r > 0.93 and terrain.n_detail.get_noise_2d(x * 0.15, z * 0.15) > 0.15:
+				for fi in 3:
+					_add(T_FLOWER, Vector3(x + _rng.randf_range(-2, 2), 0, z + _rng.randf_range(-2, 2)), _rng.randf_range(0.8, 1.3), 0)
+					var fp: Vector3 = trees[trees.size() - 1].p
+					trees[trees.size() - 1].p = Vector3(fp.x, terrain.get_height(fp.x, fp.z), fp.z)
+				continue
+			if dens > 0.45 and nrm.y > 0.85 and h < Terrain.SNOW_LINE - 40.0 and r > 0.975:
+				_add(T_FALLEN if _rng.randf() < 0.6 else T_STUMP, Vector3(x, h - 0.05, z), _rng.randf_range(0.9, 1.2), _rng.randi() % VARIANTS)
+				continue
 			if r < 0.025 + (1.0 - nrm.y) * 0.25:
 				_add(T_ROCK, Vector3(x, h - 0.3, z), _rng.randf_range(0.5, 2.6) * (1.0 + (1.0 - nrm.y) * 2.0), _rng.randi() % VARIANTS)
 			elif h < Terrain.SNOW_LINE - 60.0 and nrm.y > 0.8:
@@ -122,7 +139,7 @@ func _inst_transform(tr: Dictionary, origin: Vector3) -> Transform3D:
 	return Transform3D(b, tr.p - origin)
 
 func _build_multimeshes() -> void:
-	var near_end := {T_SPRUCE: 170.0, T_BIRCH: 170.0, T_DEAD: 300.0, T_ROCK: 160.0, T_BUSH: 90.0, T_BERRY: 90.0, T_FERN: 60.0}
+	var near_end := {T_SPRUCE: 170.0, T_BIRCH: 170.0, T_DEAD: 300.0, T_ROCK: 160.0, T_BUSH: 90.0, T_BERRY: 90.0, T_FERN: 60.0, T_FLOWER: 110.0, T_FALLEN: 120.0, T_STUMP: 90.0}
 	var far_end := {T_SPRUCE: 1700.0, T_BIRCH: 900.0, T_DEAD: 300.0, T_ROCK: 900.0}
 	for key in chunk_items.keys():
 		var ci: int = key / NCH; var cj: int = key % NCH
@@ -162,7 +179,7 @@ func _build_multimeshes() -> void:
 					mmi.visibility_range_begin = near_end.get(type, 200.0)
 					mmi.visibility_range_end = far_end.get(type, 1000.0)
 					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				if type == T_FERN or type == T_BUSH or type == T_BERRY:
+				if type in [T_FERN, T_BUSH, T_BERRY, T_FLOWER]:
 					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(mmi)
 				mm_nodes["%d|%s|%d" % [key, g, lod]] = mmi
@@ -213,7 +230,7 @@ func _stream_bodies(pp: Vector3) -> void:
 			for id in chunk_items[key]:
 				if removed.has(id): continue
 				var tr: Dictionary = trees[id]
-				if tr.t == T_FERN or tr.t == T_BUSH: continue
+				if tr.t in [T_FERN, T_BUSH, T_FLOWER]: continue
 				var d: float = Vector2(tr.p.x - pp.x, tr.p.z - pp.z).length()
 				if d < 48.0:
 					keep[id] = true
@@ -230,6 +247,14 @@ func _make_body(id: int, tr: Dictionary) -> void:
 		var sp := SphereShape3D.new(); sp.radius = 0.85 * tr.s
 		cs.shape = sp
 		cs.position = Vector3(0, 0.1 * tr.s, 0)
+		body.set_meta("kind", "rock")
+	elif tr.t == T_FALLEN:
+		var bx := BoxShape3D.new(); bx.size = Vector3(6.0, 0.55, 0.6) * tr.s
+		cs.shape = bx; cs.position = Vector3(0, 0.25, 0); cs.rotation.y = tr.r
+		body.set_meta("kind", "tree")
+	elif tr.t == T_STUMP:
+		var sc := CylinderShape3D.new(); sc.radius = 0.38; sc.height = 0.9
+		cs.shape = sc; cs.position = Vector3(0, 0.2, 0)
 		body.set_meta("kind", "rock")
 	elif tr.t == T_BERRY:
 		var bs := SphereShape3D.new(); bs.radius = 0.7 * tr.s
@@ -278,6 +303,9 @@ func damage_tree(id: int, dmg: float, from: Vector3) -> bool:
 	tr.hp -= dmg
 	if tr.hp > 0.0: return false
 	remove_tree(id)
+	if tr.t == T_FALLEN:
+		for i in 2: spawn_drop("log", 1, tr.p + Vector3(randf_range(-1.5, 1.5), 0.3, randf_range(-0.5, 0.5)))
+		return true
 	var fall := FallingTree.new()
 	get_parent().add_child(fall)
 	fall.setup(meshes["%d|0|%d" % [tr.t, tr.v]], tr, from, self)

@@ -40,6 +40,9 @@ func build(seed_v: int, progress: Callable = Callable()) -> void:
 	landmarks = Landmarks.new()
 	add_child(landmarks)
 	landmarks.build(terrain)
+	var scenery = Scenery.new()
+	add_child(scenery)
+	scenery.build(terrain)
 	for a in ["wind", "rain", "forest", "ocean"]:
 		_amb[a] = Sfx.ambience_player(a)
 		_amb[a].play()

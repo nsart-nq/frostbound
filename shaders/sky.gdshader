@@ -46,16 +46,27 @@ void sky() {
 		float band = pow(0.5 + 0.5 * sin(ax * 6.0 + TIME * 0.11 + sin(d.z * 7.0 + TIME * 0.07) * 1.5), 6.0);
 		col += vec3(0.1, 0.9, 0.5) * aurora * band * night * night * 0.35 * (1.0 - clouds) * step(d.z, 0.1);
 	}
-	// clouds
+	// clouds: two layers of fbm, lit from the sun side, darker bellies
 	if (up > 0.0) {
-		vec2 cuv = d.xz / (up + 0.12) * 0.35 + TIME * vec2(0.0015, 0.0008);
-		float c = texture(cloud_tex, cuv).r * 0.65 + texture(cloud_tex, cuv * 2.7 + 0.3).r * 0.35;
-		float cov = smoothstep(1.0 - clouds - 0.15, 1.0 - clouds + 0.25, c);
-		vec3 ccol = mix(vec3(0.05, 0.06, 0.08), vec3(0.95, 0.96, 1.0), daylight);
-		ccol = mix(ccol, vec3(1.0, 0.62, 0.42), sunset * 0.6);
-		ccol *= 1.0 - storm * 0.6;
-		ccol += vec3(1.0, 0.8, 0.6) * pow(sd, 8.0) * 0.6 * daylight * (1.0 - cov * 0.5);
-		col = mix(col, ccol * (0.75 + 0.25 * c), cov * smoothstep(0.0, 0.15, up) * 0.95);
+		vec2 base_uv = d.xz / (up + 0.08);
+		vec2 cuv = base_uv * 0.22 + TIME * vec2(0.0012, 0.0006);
+		float c1 = texture(cloud_tex, cuv).r;
+		float c2 = texture(cloud_tex, cuv * 2.3 + vec2(0.31, 0.17) + TIME * 0.0008).r;
+		float c3 = texture(cloud_tex, cuv * 5.7 + vec2(0.7, 0.4)).r;
+		float c = c1 * 0.55 + c2 * 0.3 + c3 * 0.15;
+		float cov = smoothstep(1.0 - clouds - 0.12, 1.0 - clouds + 0.22, c);
+		// fake self-shadowing: sample towards the sun
+		vec2 sun_off = normalize(sun_dir.xz + vec2(0.0001)) * 0.025;
+		float cs = texture(cloud_tex, cuv + sun_off).r * 0.55 + texture(cloud_tex, (cuv + sun_off) * 2.3 + vec2(0.31, 0.17) + TIME * 0.0008).r * 0.3 + c3 * 0.15;
+		float shade = clamp((c - cs) * 4.0 + 0.55, 0.0, 1.0);
+		vec3 lit = mix(vec3(0.05, 0.06, 0.08), vec3(1.0, 0.99, 0.97), daylight);
+		vec3 dark = mix(vec3(0.02, 0.025, 0.035), vec3(0.52, 0.56, 0.64), daylight);
+		vec3 ccol = mix(dark, lit, shade);
+		ccol = mix(ccol, vec3(1.0, 0.58, 0.38) * (0.6 + shade * 0.6), sunset * 0.65);
+		ccol *= 1.0 - storm * 0.55;
+		ccol += vec3(1.0, 0.85, 0.65) * pow(sd, 10.0) * 0.8 * daylight * (1.0 - cov * 0.4); // silver lining
+		float fade = smoothstep(0.0, 0.18, up);
+		col = mix(col, ccol, cov * fade * 0.97);
 	}
 	col = mix(col, mix(vec3(0.25, 0.27, 0.3), vec3(0.01), night) * (0.8 + 0.2 * daylight), storm * 0.65);
 	COLOR = col;
