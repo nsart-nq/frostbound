@@ -129,10 +129,59 @@ func _ship() -> void:
 	k.mats["glass"] = Mk.vc_mat(0.05, 0.3)
 	# ramp from beach onto the deck (broken plank)
 	k.box(Vector3(-1.2, 1.9, -15.2), Vector3(1.2, 0.12, 7.5), Color(0.4, 0.3, 0.2), "deck", Basis(Vector3.RIGHT, -0.36))
+	# --- details: bulwark stripe, wheelhouse frames, life rings, crane, cargo, antennas
+	var det := k.mb("detail", Mk.tex_mat("rust", 1.0, 0.6, 0.35, true, 1.3))
+	for side in [-1.0, 1.0]:
+		k.box(Vector3(side * 3.15, 3.55, 0.0), Vector3(0.08, 0.25, L_ * 0.92), Color(0.12, 0.12, 0.13), "detail", Basis(), false)
+		# portholes
+		for pz in [-6.0, -3.5, -1.0, 7.5, 9.5]:
+			var ph := k.mb("glass")
+			ph.cyl(Vector3(side * 3.05, 2.2, pz), Vector3(side * 3.25, 2.2, pz), 0.22, 0.22, 10, Color(0.05, 0.07, 0.09), Color(0.05, 0.07, 0.09), true)
+			det.cyl(Vector3(side * 3.04, 2.2, pz), Vector3(side * 3.18, 2.2, pz), 0.28, 0.28, 10, Color(0.6, 0.6, 0.6), Color(0.6, 0.6, 0.6), false)
+	# window frames on the wheelhouse
+	for wz in [2.2, 4.5, 6.8]:
+		for side2 in [-1.0, 1.0]:
+			k.box(Vector3(side2 * 2.33, 5.58, wz), Vector3(0.06, 0.08, 1.5), Color(0.9, 0.9, 0.9), "cabin", Basis(), false)
+			k.box(Vector3(side2 * 2.33, 4.62, wz), Vector3(0.06, 0.08, 1.5), Color(0.9, 0.9, 0.9), "cabin", Basis(), false)
+	# life rings (orange torus) on the cabin walls
+	var lr := k.mb("ring", Mk.vc_mat(0.6))
+	for side3 in [-1.0, 1.0]:
+		var c0 := Vector3(side3 * 2.36, 4.6, 7.4)
+		for i in 16:
+			var a0 := TAU * i / 16.0; var a1 := TAU * (i + 1) / 16.0
+			var p0 := c0 + Vector3(0, cos(a0), sin(a0)) * 0.38
+			var p1 := c0 + Vector3(0, cos(a1), sin(a1)) * 0.38
+			lr.cyl(p0, p1, 0.08, 0.08, 6, Color(0.95, 0.35, 0.08) if (i / 2) % 2 == 0 else Color(0.95, 0.95, 0.92), Color(0.95, 0.35, 0.08) if (i / 2) % 2 == 0 else Color(0.95, 0.95, 0.92), false)
+	# radar / antennas on the roof
+	det.cyl(Vector3(-1.2, 6.45, 6.6), Vector3(-1.2, 7.6, 6.6), 0.05, 0.04, 6, Color(0.8, 0.8, 0.8))
+	det.box(Vector3(-1.2, 7.65, 6.6), Vector3(1.4, 0.12, 0.25), Color(0.85, 0.85, 0.85))
+	det.cyl(Vector3(1.3, 6.45, 7.0), Vector3(1.3, 9.0, 7.0), 0.025, 0.01, 4, Color(0.2, 0.2, 0.2))
+	# cargo: crates and a tarp on the fore deck, coiled rope
+	for i in 4:
+		k.box(Vector3(-1.4 + (i % 2) * 1.3, 3.65 + (i / 2) * 0.8, -6.5 - (i % 2) * 0.4), Vector3(1.1, 0.8, 1.1), Color(0.8, 0.62, 0.42), "crate", Basis(Vector3.UP, randf_range(-0.2, 0.2)))
+	k.mb("crate", Mk.tex_mat("planks", 1.2, 0.85, 0.0, true, 1.4))
+	var rope := k.mb("rope", Mk.vc_mat(0.9))
+	for i in 5:
+		rope.cyl(Vector3(1.6, 3.32 + i * 0.07, -9.0), Vector3(1.6, 3.37 + i * 0.07, -9.0), 0.45 - i * 0.04, 0.45 - i * 0.04, 12, Color(0.75, 0.65, 0.45), Color(0.75, 0.65, 0.45), false)
 	var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, deg_to_rad(9.0)) * Basis(Vector3.RIGHT, deg_to_rad(-3.0)), Vector3(sp.x, -1.3, sp.z))
 	var ship := k.finish(xf)
 	ship.name = "Shipwreck"
 	add_child(ship)
+	# ship name painted on both sides of the bow
+	for side4 in [-1.0, 1.0]:
+		var lbl := Label3D.new()
+		lbl.text = "KESTREL"
+		lbl.font = UiKit.font_head if UiKit.font_head else null
+		lbl.font_size = 96
+		lbl.pixel_size = 0.006
+		lbl.modulate = Color(0.92, 0.92, 0.88, 0.95)
+		lbl.outline_size = 0
+		lbl.shaded = true
+		lbl.double_sided = false
+		lbl.position = Vector3(side4 * 2.9, 2.9, -8.5)
+		lbl.rotation = Vector3(0, side4 * PI * 0.5, 0)
+		ship.add_child(lbl)
+	_beach_dressing()
 	# solar panels on the cabin roof (can be stolen with the knife or axe)
 	for i in 3:
 		var pz := 2.6 + i * 1.9
@@ -165,6 +214,49 @@ func _ship() -> void:
 		dm.position = dp; dm.rotation = Vector3(randf() * 0.2, randf() * TAU, randf() * 0.2)
 		add_child(dm)
 	Sfx.ambience_3d("ocean", b + Vector3(0, 0, 20), self, 2.0, 70.0)
+
+func _beach_dressing() -> void:
+	## driftwood, coastal boulders and kelp along the shore around the wreck
+	var rng := RandomNumberGenerator.new(); rng.seed = 9001
+	var sp := terrain.ship_pos
+	var drift := Mk.fallen_log(2)
+	var rock_meshes := [Mk.rock(0), Mk.rock(1), Mk.rock(2)]
+	var kelp := Mk.MB.new()
+	for i in 90:
+		var x := sp.x + rng.randf_range(-170.0, 170.0)
+		# walk to the waterline for this x
+		var z := sp.z - 80.0
+		while z < sp.z + 60.0 and terrain.get_height(x, z) > 0.6: z += 1.5
+		z += rng.randf_range(-14.0, 2.0)
+		var h := terrain.get_height(x, z)
+		if h < -0.8 or h > 4.0: continue
+		var r := rng.randf()
+		if r < 0.22:
+			var mi := MeshInstance3D.new(); mi.mesh = drift
+			mi.position = Vector3(x, h + 0.05, z); mi.rotation = Vector3(0, rng.randf() * TAU, rng.randf_range(-0.05, 0.05))
+			mi.scale = Vector3.ONE * rng.randf_range(0.5, 0.9)
+			add_child(mi)
+		elif r < 0.6:
+			var mi2 := MeshInstance3D.new(); mi2.mesh = rock_meshes[rng.randi() % 3]
+			var sc := rng.randf_range(0.6, 2.6)
+			mi2.position = Vector3(x, h - sc * 0.25, z); mi2.rotation = Vector3(rng.randf() * 0.3, rng.randf() * TAU, rng.randf() * 0.3)
+			mi2.scale = Vector3(sc, sc * rng.randf_range(0.5, 0.9), sc)
+			add_child(mi2)
+			if sc > 1.3:
+				var b := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := SphereShape3D.new(); sh.radius = sc * 0.75
+				cs.shape = sh; b.add_child(cs); b.position = mi2.position + Vector3(0, sc * 0.1, 0); b.set_meta("kind", "rock")
+				add_child(b)
+		else:
+			# kelp strands lying on the sand
+			var c := Vector3(x, h + 0.02, z)
+			for k in 5:
+				var a := rng.randf() * TAU
+				var p0 := c + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
+				var p1 := p0 + Vector3(cos(a), 0.01, sin(a)) * rng.randf_range(0.6, 1.4)
+				kelp.cyl(p0, p1, 0.04, 0.02, 4, Color(0.18, 0.2, 0.08), Color(0.25, 0.24, 0.1), false)
+	var km := MeshInstance3D.new(); km.mesh = kelp.commit(null, Mk.vc_mat(0.4))
+	km.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(km)
 
 # ------------------------------------------------------------------ plane crash
 func _plane_crash() -> void:

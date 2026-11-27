@@ -543,7 +543,7 @@ func _smoke_test() -> void:
 	_check(felled, "tree can be felled")
 	# ship panel + plane loot + code
 	_check(world.landmarks.containers.has("plane_cargo"), "plane cargo exists")
-	var loot := world.landmarks.open_container(world.landmarks.containers["plane_cargo"])
+	var loot = world.landmarks.open_container(world.landmarks.containers["plane_cargo"])
 	_check(loot.has("rifle") and loot.has("note_plane"), "plane has rifle and note")
 	_check(not world.try_code("0000") or Game.bunker_code == "0000", "wrong code rejected")
 	_check(world.try_code(Game.bunker_code), "correct code opens bunker")
