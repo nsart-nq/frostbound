@@ -2,13 +2,21 @@ class_name Structures
 extends RefCounted
 ## Procedural visuals + collision for everything in the build book.
 
+static var _ends: Mk.MB
+
+## Log with photo bark and end-grain caps (rings) as a separate surface.
 static func _log(mb: Mk.MB, a: Vector3, b: Vector3, r: float = 0.2) -> void:
-	var col := Color(0.34, 0.24, 0.16).lerp(Color(0.42, 0.3, 0.19), randf())
-	mb.cyl(a, b, r, r * 0.95, 7, col, col.darkened(0.05), true)
+	var col := Color(0.95, 0.9, 0.85).lerp(Color(1.1, 1.0, 0.9), randf())
+	mb.cyl(a, b, r, r * 0.95, 9, col, col, false)
+	if _ends:
+		var ax := (b - a).normalized()
+		_ends.cyl(a - ax * 0.012, a, r * 0.97, r * 0.97, 9, Color(1, 1, 1), Color(1, 1, 1), true)
+		_ends.cyl(b, b + ax * 0.012, r * 0.92, r * 0.92, 9, Color(1, 1, 1), Color(1, 1, 1), true)
 
 static func build_mesh(id: String, ghost: bool = false) -> Node3D:
 	var root := Node3D.new()
 	var mb := Mk.MB.new()
+	_ends = Mk.MB.new()
 	var extra := Mk.MB.new()
 	var extra_mat: Material = null
 	seed(hash(id))
@@ -151,7 +159,9 @@ static func build_mesh(id: String, ghost: bool = false) -> Node3D:
 				extra.blob(Vector3(-0.6 + i * 0.3, 0.75, 0), Vector3(0.05, 0.12, 0.05), Color(0.9, 0.88, 0.8), 3, 4, null, 0.0)
 			extra_mat = Mk.vc_mat(0.8)
 	var mi := MeshInstance3D.new()
-	mi.mesh = mb.commit(null, Mk.vc_mat(0.92))
+	mi.mesh = mb.commit(null, Mk.tex_mat("bark_pine", 1.0, 0.9, 0.0, true, 1.0), true)
+	_ends.commit(mi.mesh, Mk.tex_mat("end_grain", 1.0, 0.8, 0.0, true, 1.0))
+	_ends = null
 	root.add_child(mi)
 	if extra.v.size() > 0:
 		var mi2 := MeshInstance3D.new()

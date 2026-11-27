@@ -46,10 +46,11 @@ func _ready() -> void:
 	env.tonemap_exposure = 1.0
 	env.tonemap_white = 8.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_strength = 1.0
-	env.glow_bloom = 0.05
-	env.glow_hdr_threshold = 1.2
+	env.glow_intensity = 0.6
+	env.glow_strength = 1.1
+	env.glow_bloom = 0.12
+	env.glow_hdr_threshold = 1.05
+	env.fog_aerial_perspective = 0.55
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.62, 0.7, 0.8)
@@ -80,6 +81,7 @@ func _ready() -> void:
 		env.volumetric_fog_sky_affect = 0.0
 		env.fog_density = 0.0005
 		env.sdfgi_enabled = false
+	env.adjustment_color_correction = load("res://assets/textures/grade_lut.png")
 	world_env = WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
@@ -96,6 +98,15 @@ func _ready() -> void:
 	sun.light_angular_distance = 0.5
 	add_child(sun)
 	_make_precip()
+	var rays := MeshInstance3D.new()
+	var qm := QuadMesh.new(); qm.size = Vector2(1, 1)
+	rays.mesh = qm
+	var rm := ShaderMaterial.new(); rm.shader = load("res://shaders/godrays.gdshader")
+	rm.render_priority = 120
+	rays.material_override = rm
+	rays.custom_aabb = AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5))
+	rays.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rays)
 
 func _make_precip() -> void:
 	rain = GPUParticles3D.new()
@@ -169,11 +180,13 @@ func _process(delta: float) -> void:
 	rain_amount = move_toward(rain_amount, _target_rain, delta * 0.05)
 	wind = move_toward(wind, _target_wind, delta * 0.1)
 	var tod: float = Game.time_of_day  # hours 0..24
-	var sun_ang := (tod - 6.0) / 24.0 * TAU   # 6h sunrise, 18h sunset
-	var sun_dir := Vector3(cos(sun_ang) * 0.85, sin(sun_ang), cos(sun_ang) * 0.25 - 0.35).normalized()
-	var moon_dir := -sun_dir
-	moon_dir.y = absf(moon_dir.y) * 0.8 + 0.15
-	moon_dir = moon_dir.normalized()
+	# Sun position for ~61°N in late summer: low sun, long golden hours (sunrise ~5:30, sunset ~20:30)
+	var lat := deg_to_rad(61.0); var dec := deg_to_rad(12.0)
+	var ha := (tod - 13.0) / 24.0 * TAU
+	var el := asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(ha))
+	var az := atan2(sin(ha), cos(ha) * sin(lat) - tan(dec) * cos(lat))  # 0 = south, + = west
+	var sun_dir := Vector3(-sin(az) * cos(el), sin(el), cos(az) * cos(el)).normalized()
+	var moon_dir := Vector3(-sun_dir.x, maxf(-sun_dir.y, 0.0) * 0.9 + 0.25, -sun_dir.z).normalized()
 	var daylight := smoothstep(-0.12, 0.18, sun_dir.y)
 	var sunset := clampf(1.0 - absf(sun_dir.y) / 0.28, 0.0, 1.0) * smoothstep(-0.2, 0.02, sun_dir.y)
 	var storm := clampf((cloud_cover - 0.6) / 0.4, 0.0, 1.0)
@@ -190,6 +203,12 @@ func _process(delta: float) -> void:
 		sun.light_energy = 0.55 * smoothstep(0.0, 0.3, moon_dir.y) * (1.0 - storm * 0.8)
 	sun.shadow_opacity = 1.0 - storm * 0.5
 	sky_mat.set_shader_parameter("sun_dir", sun_dir)
+	RenderingServer.global_shader_parameter_set("g_sun_dir", sun_dir)
+	var sc := Color(1.0, 0.62, 0.32).lerp(Color(1.0, 0.92, 0.75), smoothstep(0.0, 0.4, sun_dir.y))
+	RenderingServer.global_shader_parameter_set("g_sun_color", Vector3(sc.r, sc.g, sc.b))
+	var ray_amt := smoothstep(-0.05, 0.08, sun_dir.y) * (1.0 - storm * 0.8) * (0.7 + cloud_cover * 0.5 + sunset * 0.6)
+	if Game.world and Game.world.underground: ray_amt = 0.0
+	RenderingServer.global_shader_parameter_set("g_rays", ray_amt)
 	sky_mat.set_shader_parameter("moon_dir", moon_dir)
 	sky_mat.set_shader_parameter("daylight", daylight)
 	sky_mat.set_shader_parameter("sunset", sunset)
@@ -204,16 +223,17 @@ func _process(delta: float) -> void:
 	if lightning_t > 0.0: flash = 3.0 * (sin(lightning_t * 60.0) * 0.5 + 0.5)
 	if daylight > 0.35:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		env.ambient_light_energy = 0.85 * (1.0 - storm * 0.3) + flash
+		env.ambient_light_energy = (0.95 + sunset * 0.35) * (1.0 - storm * 0.3) + flash
 	else:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.2, 0.25, 0.4).lerp(Color(0.5, 0.55, 0.65), daylight / 0.35)
 		env.ambient_light_energy = 1.3 + flash
-	var fog_day := Color(0.62, 0.70, 0.80).lerp(Color(0.85, 0.62, 0.45), sunset * 0.6)
+	var fog_day := Color(0.58, 0.68, 0.82).lerp(Color(0.92, 0.66, 0.46), sunset * 0.7)
 	var fog_col := Color(0.05, 0.07, 0.12).lerp(fog_day, daylight).lerp(Color(0.35, 0.37, 0.4) * (0.2 + daylight), storm * 0.7)
 	env.fog_light_color = fog_col
 	var alt_snow := smoothstep(Terrain.SNOW_LINE - 20.0, Terrain.SNOW_LINE + 80.0, cam_y)
-	env.fog_density = 0.0007 + cloud_cover * 0.0006 + rain_amount * 0.0022 + alt_snow * 0.0006 * (0.3 + cloud_cover)
+	env.fog_density = 0.0011 + cloud_cover * 0.0006 + rain_amount * 0.0022 + alt_snow * 0.0006 * (0.3 + cloud_cover)
+	env.fog_sun_scatter = 0.35 * daylight * (1.0 - storm)
 	env.fog_height = 40.0
 	env.fog_height_density = 0.003
 	env.tonemap_exposure = lerpf(1.5, 1.0, daylight)
@@ -221,7 +241,7 @@ func _process(delta: float) -> void:
 		sun.light_energy *= 0.8
 		env.tonemap_exposure *= 0.82
 		env.fog_density *= 0.55
-		env.volumetric_fog_density = 0.0015 + cloud_cover * 0.002 + rain_amount * 0.012 + alt_snow * 0.008 + (1.0 - daylight) * 0.002
+		env.volumetric_fog_density = 0.0006 + cloud_cover * 0.0012 + rain_amount * 0.012 + alt_snow * 0.008 + (1.0 - daylight) * 0.002
 		env.volumetric_fog_albedo = fog_col.lerp(Color(0.9, 0.92, 0.95), 0.4)
 		env.volumetric_fog_emission = Color(0, 0, 0)
 	if Game.world and Game.world.underground:

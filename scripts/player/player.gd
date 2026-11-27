@@ -145,9 +145,9 @@ const GRIPS := {"axe": Vector3(0, 0.02, 0), "knife": Vector3(0, 0.05, 0), "flint
 
 func _hold_transform(t: String) -> Transform3D:
 	match t:
-		"axe": return Transform3D(Basis.from_euler(Vector3(-0.25, -1.75, 0.1)).scaled(Vector3.ONE * 0.8), Vector3(0.34, -0.42, -0.62))
-		"knife": return Transform3D(Basis.from_euler(Vector3(-0.6, -1.5, 0.0)), Vector3(0.26, -0.26, -0.42))
-		"flint": return Transform3D(Basis.from_euler(Vector3(0.2, 0.5, 0.0)), Vector3(0.28, -0.28, -0.45))
+		"axe": return Transform3D(Basis.from_euler(Vector3(-0.25, 0.55, -0.2)).scaled(Vector3.ONE * 0.8), Vector3(0.33, -0.43, -0.62))
+		"knife": return Transform3D(Basis.from_euler(Vector3(-0.9, 0.6, 0.0)), Vector3(0.26, -0.28, -0.45))
+		"flint": return Transform3D(Basis.from_euler(Vector3(0.3, 0.6, 0.2)).scaled(Vector3.ONE * 1.4), Vector3(0.26, -0.27, -0.45))
 		"spear": return Transform3D(Basis.from_euler(Vector3(-1.45, 0.0, 0.05)), Vector3(0.3, -0.3, -0.3))
 		"bow": return Transform3D(Basis.from_euler(Vector3(0.0, 0.0, 0.25)), Vector3(-0.15, -0.2, -0.5))
 		"torch": return Transform3D(Basis.from_euler(Vector3(-0.25, 0.0, 0.15)), Vector3(0.3, -0.45, -0.55))

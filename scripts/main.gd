@@ -32,6 +32,11 @@ func _shot_tour(spots: PackedStringArray) -> void:
 	_world_dirty = true
 	_begin_play()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--equip="):
+			var it := a.trim_prefix("--equip=")
+			player.inventory[it] = 5
+			player.equip(it)
 	await get_tree().create_timer(1.0).timeout
 	for spot in spots:
 		var parts := spot.split(":")
@@ -447,6 +452,20 @@ func _tour(spots: PackedStringArray, dt: float) -> void:
 			"underground": pos = world.landmarks.cave_entry_point; yaw = 0.0
 			"bunker": pos = world.landmarks.bunker_spawn + Vector3(0, 0, 4); yaw = 0.0
 			"hangarin": pos = world.landmarks.bunker_plane.global_position + Vector3(6, 1.5, 16); yaw = 0.3
+			"base":
+				pos = Vector3(330, 0, 300); yaw = 0.0
+				if not Game.flags.has("dbg_base"):
+					Game.flags["dbg_base"] = true
+					var items := [["log_cabin", Vector3(0, 0, -14), 0.3], ["campfire", Vector3(-3, 0, -7), 0.0], ["lean_to", Vector3(5, 0, -8), -0.6],
+						["bed", Vector3(-6, 0, -9), 0.5], ["drying_rack", Vector3(2, 0, -5), 0.2], ["storage_box", Vector3(-2, 0, -11), 0.0],
+						["solar_lamp", Vector3(3.5, 0, -11), 0.0], ["log_wall", Vector3(-9, 0, -14), 1.2]]
+					for it in items:
+						var p3: Vector3 = pos + it[1]
+						p3.y = t.get_height(p3.x, p3.z)
+						var st := world.place_blueprint(it[0], Transform3D(Basis(Vector3.UP, it[2]), p3))
+						st.complete()
+					var fire: Structure = world.structures.values()[1]
+					fire.light_fire()
 		if parts.size() > 1 and parts[1] != "x": yaw = float(parts[1])
 		if parts.size() > 2: Game.time_of_day = float(parts[2])
 		var under := name_ in ["underground", "bunker", "hangarin"]

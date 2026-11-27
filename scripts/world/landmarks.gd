@@ -68,7 +68,7 @@ func _ship() -> void:
 	var rust := Color(0.42, 0.25, 0.15)
 	var L_ := 26.0
 	# hull: lofted cross sections, bow towards -z (the beach)
-	var hull := k.mb("hull", Mk.vc_mat(0.65, 0.25))
+	var hull := k.mb("hull", Mk.tex_mat("metal_plate", 0.35, 0.55, 0.25, true, 1.9))
 	var secs := 14
 	var ring := 9
 	var rows := []
@@ -105,10 +105,12 @@ func _ship() -> void:
 		k.collider(Vector3(-w2, 2.9, z2), Vector3(0.25, 1.8, L_ / secs))
 		k.collider(Vector3(w2, 2.9, z2), Vector3(0.25, 1.8, L_ / secs))
 	k.collider(Vector3(0, 0.6, 0), Vector3(5.0, 2.5, L_ * 0.9))
-	k.box(Vector3(0, 3.2, 0), Vector3(6.0, 0.15, L_ - 1.0), Color(0.42, 0.33, 0.24), "deck")
+	k.mb("deck", Mk.tex_mat("planks", 0.5, 0.85, 0.0, true, 1.2))
+	k.box(Vector3(0, 3.2, 0), Vector3(6.0, 0.15, L_ - 1.0), Color(1, 1, 1), "deck")
 	# breach in the hull
 	k.box(Vector3(3.12, 1.4, 3.0), Vector3(0.1, 1.4, 3.0), Color(0.03, 0.02, 0.02), "default", Basis(Vector3.FORWARD, -0.25), false)
 	# cabin / bridge
+	k.mb("cabin", Mk.tex_mat("metal_plate", 0.5, 0.6, 0.2, true, 2.0))
 	k.box(Vector3(0, 4.7, 4.5), Vector3(4.6, 2.8, 6.0), white, "cabin")
 	k.box(Vector3(0, 6.35, 4.5), Vector3(5.0, 0.2, 6.6), white.darkened(0.1), "cabin")
 	for wz in [2.2, 4.5, 6.8]:
@@ -116,7 +118,7 @@ func _ship() -> void:
 		k.box(Vector3(-2.31, 5.1, wz), Vector3(0.05, 0.9, 1.4), Color(0.08, 0.12, 0.15), "glass", Basis(), false)
 	k.box(Vector3(0, 5.1, 1.49), Vector3(3.6, 1.0, 0.05), Color(0.08, 0.12, 0.15), "glass", Basis(), false)
 	# mast & crane
-	k.mb("metal", Mk.vc_mat(0.5, 0.6)).cyl(Vector3(0, 6.4, 5.5), Vector3(0, 12.0, 5.5), 0.12, 0.08, 8, STEEL)
+	k.mb("metal", Mk.tex_mat("rust", 1.0, 0.6, 0.4, true, 1.3)).cyl(Vector3(0, 6.4, 5.5), Vector3(0, 12.0, 5.5), 0.12, 0.08, 8, STEEL)
 	k.mb("metal").cyl(Vector3(0, 10.5, 5.5), Vector3(0, 10.5, 2.0), 0.06, 0.06, 6, STEEL)
 	k.mb("metal").cyl(Vector3(0, 3.3, -6.0), Vector3(1.5, 8.0, -9.0), 0.15, 0.1, 8, Color(0.75, 0.55, 0.1))
 	# railings
@@ -170,7 +172,7 @@ func _plane_crash() -> void:
 	var k := Kit.new()
 	var body := Color(0.72, 0.74, 0.72)
 	var stripe := Color(0.65, 0.12, 0.1)
-	var m := k.mb("plane", Mk.vc_mat(0.45, 0.55))
+	var m := k.mb("plane", Mk.tex_mat("metal_plate", 0.4, 0.5, 0.5, true, 1.6))
 	# front fuselage (tilted into the ground)
 	m.cyl(Vector3(0, 1.4, 0), Vector3(0, 1.6, -9.0), 1.45, 1.4, 14, body, body, false)
 	m.cyl(Vector3(0, 1.6, -9.0), Vector3(0, 1.3, -12.0), 1.4, 0.5, 14, body, body.darkened(0.2), true)
@@ -254,7 +256,7 @@ static func _soft_tex() -> Texture2D:
 func _temple() -> void:
 	var tp := terrain.temple_pos
 	var k := Kit.new()
-	var st := k.mb("stone", Mk.vc_mat(0.92))
+	var st := k.mb("stone", Mk.tex_mat("stone_wall", 0.35, 0.9, 0.0, true, 2.0))
 	var face := atan2(-tp.x, -tp.z)  # entrance faces the island centre
 	# stepped base
 	for i in 4:
@@ -303,7 +305,7 @@ func _temple() -> void:
 func _cave_entrance() -> void:
 	var cp := terrain.cave_pos
 	var k := Kit.new()
-	var rk := k.mb("rock", Mk.nature_mat(0.0, 1.0, 0.9))
+	var rk := k.mb("rock", Mk.rock_mat(0.5))
 	var nz := FastNoiseLite.new(); nz.frequency = 0.5; nz.seed = 4
 	var rock_col := Color(0.36, 0.35, 0.34)
 	# arch of big boulders around a dark opening facing +z
@@ -331,7 +333,7 @@ func _cave_entrance() -> void:
 func _cave_interior() -> void:
 	var O := UNDER
 	var k := Kit.new()
-	var rk := k.mb("rock", Mk.vc_mat(0.95))
+	var rk := k.mb("rock", Mk.rock_mat(0.0))
 	var nz := FastNoiseLite.new(); nz.frequency = 0.25; nz.seed = 9
 	var pts: Array[Vector3] = [Vector3(0, 0, 0), Vector3(4, 0, -14), Vector3(-3, -1.5, -28), Vector3(5, -2.5, -42), Vector3(1, -3, -56), Vector3(0, -3, -70)]
 	var col := Color(0.25, 0.24, 0.23)
@@ -354,7 +356,7 @@ func _cave_interior() -> void:
 			for side in [-1.0, 1.0]:
 				rk.blob(O + p + bas * Vector3(side * 5.2, 2.5 + randf_range(-0.5, 0.8), 0), Vector3(2.2, 3.4, 2.8), col.lerp(Color(0.3, 0.27, 0.24), randf()), 4, 7, nz, 0.4)
 			rk.blob(O + p + Vector3(0, 7.0, 0), Vector3(5.5, 2.0, 3.0), col.darkened(0.1), 4, 7, nz, 0.4)
-	k.mats["floor"] = Mk.vc_mat(0.95)
+	k.mats["floor"] = Mk.rock_mat(0.0)
 	# entrance chamber back wall
 	rk.blob(O + Vector3(0, 3, 6), Vector3(7, 5, 2), col, 5, 8, nz, 0.3)
 	k.collider(O + Vector3(0, 3, 5.0), Vector3(10, 8, 1))
@@ -387,7 +389,7 @@ func _bunker() -> void:
 	var floor_c := Color(0.32, 0.33, 0.32)
 	# blast door frame at the end of the cave
 	k.box(O + Vector3(0, 2.0, 0.5), Vector3(8.0, 6.0, 1.0), STEEL.darkened(0.3), "steel", Basis(), false)
-	k.mats["steel"] = Mk.vc_mat(0.35, 0.75)
+	k.mats["steel"] = Mk.tex_mat("metal_plate", 0.7, 0.45, 0.6, false, 1.5)
 	k.collider(O + Vector3(-3.0, 2.0, 0.5), Vector3(2.0, 6.0, 1.0))
 	k.collider(O + Vector3(3.0, 2.0, 0.5), Vector3(2.0, 6.0, 1.0))
 	k.collider(O + Vector3(0, 4.5, 0.5), Vector3(8.0, 1.0, 1.0))
@@ -419,7 +421,7 @@ func _bunker() -> void:
 	var clen := c0 - c1
 	k.box(Vector3(O.x, lvl - 0.25, cm), Vector3(4.0, 0.5, clen), floor_c, "concrete")
 	k.box(Vector3(O.x, lvl + 3.45, cm), Vector3(4.0, 0.3, clen), wall.darkened(0.1), "concrete")
-	k.mats["concrete"] = Mk.vc_mat(0.9)
+	k.mats["concrete"] = Mk.tex_mat("concrete", 0.4, 0.9, 0.0, false, 1.8)
 	# corridor walls with door gaps at the 4 rooms
 	var gaps := [-10.0, -24.0]
 	for side in [-1.0, 1.0]:
@@ -548,7 +550,7 @@ func _bunker() -> void:
 func _outside_hangar() -> void:
 	var hp := terrain.hangar_pos
 	var k := Kit.new()
-	var rk := k.mb("rock", Mk.nature_mat(0.0, 1.0, 0.9))
+	var rk := k.mb("rock", Mk.rock_mat(0.4))
 	var nz := FastNoiseLite.new(); nz.frequency = 0.3
 	for i in 7:
 		var a := PI * float(i) / 6.0

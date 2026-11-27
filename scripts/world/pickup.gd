@@ -52,6 +52,7 @@ static func mesh_for(it: String) -> Mesh:
 			m = mb2.commit(null, Mk.vc_mat(0.6))
 		"solar_panel": m = Mk.solar_panel_mesh()
 		"axe": m = Mk.axe()
+		"flint": m = Mk.flint()
 		"knife": m = Mk.knife()
 		"rifle": m = Mk.rifle()
 		"spear": m = Mk.spear()

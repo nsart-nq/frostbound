@@ -10,6 +10,7 @@ uniform vec2 terrain_origin = vec2(-1024.0);
 uniform float terrain_size = 2048.0;
 uniform float terrain_res = 513.0;
 uniform float patch_size = 96.0;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
 uniform vec3 base_col = vec3(0.13, 0.23, 0.07);
 uniform vec3 tip_col = vec3(0.40, 0.50, 0.19);
 
@@ -58,9 +59,13 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = mix(base_col, tip_col, v_t * v_t);
-	ALBEDO = pow(c * (0.65 + 0.55 * COLOR.r), vec3(2.2)) * 1.6;
-	BACKLIGHT = vec3(0.25, 0.3, 0.1) * v_t;
+	vec4 tx = texture(albedo_tex, UV);
+	vec3 c = tx.rgb * mix(vec3(0.7), vec3(1.0), v_t);
+	c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.8) * vec3(0.95, 0.95, 0.82);
+	ALPHA = tx.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.35;
+	ALBEDO = c * (0.75 + 0.35 * COLOR.r);
+	BACKLIGHT = c * 0.5 * v_t;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.08;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);

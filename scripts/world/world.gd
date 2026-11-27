@@ -66,6 +66,7 @@ func _build_water() -> void:
 	far.mesh = fm
 	var fmat := mat.duplicate()
 	fmat.set_shader_parameter("wave_amp", 0.0)
+	fmat.set_shader_parameter("ssr", false)
 	far.material_override = fmat
 	far.position.y = -0.15
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -76,8 +77,9 @@ func _build_water() -> void:
 	var lmat := mat.duplicate()
 	lmat.set_shader_parameter("water_y", terrain.lake_y)
 	lmat.set_shader_parameter("wave_amp", 0.05)
-	lmat.set_shader_parameter("deep_color", Color(0.02, 0.07, 0.07))
-	lmat.set_shader_parameter("shallow_color", Color(0.12, 0.22, 0.18))
+	lmat.set_shader_parameter("deep_color", Vector3(0.01, 0.04, 0.04))
+	lmat.set_shader_parameter("shallow_color", Vector3(0.06, 0.14, 0.11))
+	lmat.set_shader_parameter("clarity", 4.0)
 	lmat.set_shader_parameter("foam_amount", 0.25)
 	lake.material_override = lmat
 	lake.position = Vector3(Terrain.LAKE_POS.x, terrain.lake_y, Terrain.LAKE_POS.y)

@@ -209,7 +209,7 @@ func forest_density(x: float, z: float) -> float:
 		f *= smoothstep(c.z * 0.75, c.z * 1.15, cd)
 	for fz in flat_zones:
 		var fd: float = p.distance_to(fz[0])
-		f *= smoothstep(fz[1] * 0.8, fz[1] * 1.2, fd)
+		f *= smoothstep(fz[1] * 1.0, fz[1] * 1.7, fd)
 	var ld := p.distance_to(LAKE_POS)
 	f *= smoothstep(LAKE_R * 1.0, LAKE_R * 1.35, ld)
 	return f
@@ -226,9 +226,13 @@ func build_visuals(parent: Node3D) -> void:
 	material = ShaderMaterial.new()
 	material.shader = load("res://shaders/terrain.gdshader")
 	material.set_shader_parameter("noise_tex", Mk.noise_tex)
-	material.set_shader_parameter("normal_tex", Mk.normal_tex)
+	material.set_shader_parameter("albedo_arr", load("res://assets/textures/terrain_albedo.jpg"))
+	material.set_shader_parameter("normal_arr", load("res://assets/textures/terrain_normal.jpg"))
 	_build_mask()
 	material.set_shader_parameter("mask_tex", mask_tex)
+	material.set_shader_parameter("lake_y", lake_y)
+	material.set_shader_parameter("lake_pos", LAKE_POS)
+	material.set_shader_parameter("lake_r", LAKE_R)
 	var cq := RES / CHUNKS
 	for cj in CHUNKS:
 		for ci in CHUNKS:

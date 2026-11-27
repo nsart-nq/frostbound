@@ -59,6 +59,9 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_add("g_wet", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	RenderingServer.global_shader_parameter_add("g_snow_cover", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	RenderingServer.global_shader_parameter_add("g_player_pos", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
+	RenderingServer.global_shader_parameter_add("g_sun_dir", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.3, 0.6, 0.2))
+	RenderingServer.global_shader_parameter_add("g_sun_color", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(1.0, 0.9, 0.7))
+	RenderingServer.global_shader_parameter_add("g_rays", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	load_settings()
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
 
@@ -74,7 +77,7 @@ func advance_time(delta: float) -> void:
 		if day >= 8: unlock("survivor_7")
 
 func is_night() -> bool:
-	return time_of_day < 5.6 or time_of_day > 18.6
+	return time_of_day < 5.0 or time_of_day > 21.0
 
 # ------------------------------------------------------------------ input
 func _add_key(action: String, keys: Array, joy_buttons: Array = [], joy_axes: Array = []) -> void:

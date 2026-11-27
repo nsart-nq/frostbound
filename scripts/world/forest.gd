@@ -81,6 +81,7 @@ func _scatter() -> void:
 			var dens := terrain.forest_density(x, z)
 			var alt := clampf((h - 140.0) / (Terrain.SNOW_LINE + 30.0 - 140.0), 0.0, 1.0)
 			var r := _rng.randf()
+			if _near_landmark(x, z): continue
 			if nrm.y > 0.82 and h < Terrain.SNOW_LINE + 30.0:
 				var chance := dens * 0.62 * (1.0 - alt * 0.75) + 0.012
 				if r < chance:
@@ -131,6 +132,12 @@ func _scatter() -> void:
 			if item != "":
 				pickups.append({"id": pid, "item": item, "n": 1, "p": Vector3(x, h, z), "r": _rng.randf() * TAU})
 				pid += 1
+
+func _near_landmark(x: float, z: float) -> bool:
+	var p := Vector2(x, z)
+	for fz in terrain.flat_zones:
+		if p.distance_to(fz[0]) < fz[1] * 1.15: return true
+	return false
 
 func _inst_transform(tr: Dictionary, origin: Vector3) -> Transform3D:
 	var b := Basis(Vector3.UP, tr.r).scaled(Vector3.ONE * tr.s)
@@ -194,7 +201,7 @@ func _build_grass() -> void:
 	mm.instance_count = count
 	var rng := RandomNumberGenerator.new(); rng.seed = 99
 	for k in count:
-		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(rng.randf_range(0.7, 1.3), rng.randf_range(0.3, 0.7), rng.randf_range(0.7, 1.3)))
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(rng.randf_range(0.6, 1.0), rng.randf_range(0.35, 0.65), rng.randf_range(0.6, 1.0)))
 		mm.set_instance_transform(k, Transform3D(b, Vector3(rng.randf_range(-patch * 0.5, patch * 0.5), 0, rng.randf_range(-patch * 0.5, patch * 0.5))))
 		mm.set_instance_color(k, Color.WHITE)
 	grass = MultiMeshInstance3D.new()
@@ -204,6 +211,7 @@ func _build_grass() -> void:
 	mat.set_shader_parameter("height_tex", terrain.height_tex)
 	mat.set_shader_parameter("mask_tex", terrain.mask_tex)
 	mat.set_shader_parameter("patch_size", patch)
+	mat.set_shader_parameter("albedo_tex", load("res://assets/textures/grass_albedo.png"))
 	grass.material_override = mat
 	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	grass.custom_aabb = AABB(Vector3(-2000, -100, -2000), Vector3(4000, 1000, 4000))

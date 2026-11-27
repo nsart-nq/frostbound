@@ -14,8 +14,8 @@ float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x
 void sky() {
 	vec3 d = EYEDIR;
 	float up = clamp(d.y, -1.0, 1.0);
-	vec3 day_top = vec3(0.20, 0.38, 0.66);
-	vec3 day_hor = vec3(0.66, 0.76, 0.86);
+	vec3 day_top = vec3(0.13, 0.30, 0.64);
+	vec3 day_hor = vec3(0.70, 0.78, 0.86);
 	vec3 night_top = vec3(0.008, 0.014, 0.035);
 	vec3 night_hor = vec3(0.04, 0.06, 0.1);
 	vec3 top = mix(night_top, day_top, daylight);
