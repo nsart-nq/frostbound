@@ -64,7 +64,7 @@ void fragment() {
 
 	float wet = g_wet * (1.0 - snow_w);
 	col *= 1.0 - wet * 0.32;
-	ALBEDO = col;
+	ALBEDO = min(pow(col, vec3(2.2)) * 1.5, vec3(0.78));
 	ROUGHNESS = mix(mix(0.93, 0.55, sand_w * (1.0 - smoothstep(-0.2, 0.9, wpos.y))), 0.45, snow_w) - wet * 0.35;
 	SPECULAR = mix(0.3, 0.5, snow_w);
 	vec3 nm = texture(normal_tex, wpos.xz * 0.35).rgb;

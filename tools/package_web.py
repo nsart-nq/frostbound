@@ -43,5 +43,6 @@ import re
 html = re.sub(r'<!DOCTYPE html>\s*', '', html, flags=re.I)
 html = re.sub(r'</?html[^>]*>|</?head>|</?body>', '', html, flags=re.I)
 html = re.sub(r'<meta[^>]*>\s*', '', html, flags=re.I)
+html = html.replace('</title>', '</title>\n<link rel="artifact-thumbnail" href="thumb.jpg">', 1)
 open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(html)
 print(json.dumps(parts))

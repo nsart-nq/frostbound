@@ -16,8 +16,8 @@ void sky() {
 	float up = clamp(d.y, -1.0, 1.0);
 	vec3 day_top = vec3(0.20, 0.38, 0.66);
 	vec3 day_hor = vec3(0.66, 0.76, 0.86);
-	vec3 night_top = vec3(0.004, 0.008, 0.02);
-	vec3 night_hor = vec3(0.02, 0.035, 0.06);
+	vec3 night_top = vec3(0.008, 0.014, 0.035);
+	vec3 night_hor = vec3(0.04, 0.06, 0.1);
 	vec3 top = mix(night_top, day_top, daylight);
 	vec3 hor = mix(night_hor, day_hor, daylight);
 	float sd = max(dot(d, normalize(sun_dir)), 0.0);

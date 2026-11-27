@@ -167,7 +167,7 @@ func _process(delta: float) -> void:
 		sun.light_energy = smoothstep(-0.05, 0.15, sun_dir.y) * 1.75 * (1.0 - storm * 0.65)
 	else:
 		sun.light_color = Color(0.55, 0.65, 0.95)
-		sun.light_energy = 0.16 * smoothstep(0.0, 0.3, moon_dir.y) * (1.0 - storm * 0.8)
+		sun.light_energy = 0.55 * smoothstep(0.0, 0.3, moon_dir.y) * (1.0 - storm * 0.8)
 	sun.shadow_opacity = 1.0 - storm * 0.5
 	sky_mat.set_shader_parameter("sun_dir", sun_dir)
 	sky_mat.set_shader_parameter("moon_dir", moon_dir)
@@ -182,14 +182,34 @@ func _process(delta: float) -> void:
 	lightning_t = maxf(lightning_t - delta, 0.0)
 	var flash := 0.0
 	if lightning_t > 0.0: flash = 3.0 * (sin(lightning_t * 60.0) * 0.5 + 0.5)
-	env.ambient_light_energy = lerpf(0.16, 0.62, daylight) * (1.0 - storm * 0.3) + flash
+	if daylight > 0.35:
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_energy = 0.85 * (1.0 - storm * 0.3) + flash
+	else:
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.2, 0.25, 0.4).lerp(Color(0.5, 0.55, 0.65), daylight / 0.35)
+		env.ambient_light_energy = 1.3 + flash
 	var fog_day := Color(0.62, 0.70, 0.80).lerp(Color(0.85, 0.62, 0.45), sunset * 0.6)
-	var fog_col := Color(0.03, 0.04, 0.07).lerp(fog_day, daylight).lerp(Color(0.35, 0.37, 0.4) * (0.2 + daylight), storm * 0.7)
+	var fog_col := Color(0.05, 0.07, 0.12).lerp(fog_day, daylight).lerp(Color(0.35, 0.37, 0.4) * (0.2 + daylight), storm * 0.7)
 	env.fog_light_color = fog_col
 	var alt_snow := smoothstep(Terrain.SNOW_LINE - 20.0, Terrain.SNOW_LINE + 80.0, cam_y)
-	env.fog_density = 0.0009 + cloud_cover * 0.0007 + rain_amount * 0.0025 + alt_snow * 0.0018 * (0.5 + cloud_cover)
-	env.fog_height = 20.0 + cam_y * 0.5
-	env.tonemap_exposure = lerpf(1.7, 0.92, daylight)
+	env.fog_density = 0.0007 + cloud_cover * 0.0006 + rain_amount * 0.0022 + alt_snow * 0.0006 * (0.3 + cloud_cover)
+	env.fog_height = 40.0
+	env.fog_height_density = 0.003
+	env.tonemap_exposure = lerpf(1.5, 0.92, daylight)
+	if Game.world and Game.world.underground:
+		sun.light_energy = 0.0
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.32, 0.3, 0.28) if Game.player and Game.player.global_position.z < Landmarks.UNDER.z - 74.0 else Color(0.16, 0.17, 0.21)
+		env.ambient_light_energy = 0.8
+		env.fog_light_color = Color(0.02, 0.02, 0.03)
+		env.fog_density = 0.012
+		env.fog_height_density = 0.0
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.0, 0.0, 0.0)
+		env.tonemap_exposure = 1.1
+	else:
+		env.background_mode = Environment.BG_SKY
 	RenderingServer.global_shader_parameter_set("g_wind", wind)
 	wet = move_toward(wet, 1.0 if rain_amount > 0.2 else 0.0, delta * (0.02 if rain_amount > 0.2 else 0.006))
 	RenderingServer.global_shader_parameter_set("g_wet", wet * 0.8)

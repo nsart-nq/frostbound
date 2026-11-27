@@ -18,7 +18,8 @@ class MB:
 		return v.size() - 1
 
 	func tri(a: int, b: int, cc: int) -> void:
-		idx.append(a); idx.append(b); idx.append(cc)
+		# Godot treats clockwise triangles as front faces; our builders emit CCW.
+		idx.append(a); idx.append(cc); idx.append(b)
 
 	func quad(a: int, b: int, cc: int, d: int) -> void:
 		tri(a, b, cc); tri(a, cc, d)
@@ -120,6 +121,7 @@ func vc_mat(rough: float = 0.8, metal: float = 0.0, emission: Color = Color.BLAC
 	if _mat_cache.has(key): return _mat_cache[key]
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	m.roughness = rough
 	m.metallic = metal
 	if emission != Color.BLACK:
@@ -164,56 +166,70 @@ func spruce(lod: int = 0, variant: int = 0) -> ArrayMesh:
 	var bark := MB.new()
 	var nee := MB.new()
 	var H := 11.0 + variant * 1.2
-	var bark_col := Color(0.24, 0.18, 0.14)
+	var bark_col := Color(0.33, 0.25, 0.19)
+	var dark := Color(0.07, 0.14, 0.08, 0.0)
 	if lod == 0:
-		bark.cyl(Vector3(0, -0.5, 0), Vector3(0, H * 0.92, 0), 0.30, 0.04, 7, bark_col, bark_col.lightened(0.1), false)
-		var tiers := 13
+		bark.cyl(Vector3(0, -0.5, 0), Vector3(0, H * 0.9, 0), 0.30, 0.04, 7, bark_col, bark_col.lightened(0.1), false)
+		var tiers := 15
 		var rot := rng.randf() * TAU
 		for t in tiers:
 			var f := float(t) / (tiers - 1)
-			var y := 1.8 + f * (H - 2.4)
-			var r := lerpf(3.0, 0.45, pow(f, 0.85)) * rng.randf_range(0.88, 1.08)
-			var droop := lerpf(1.05, 0.25, f)
-			var nb := 9 - int(f * 4.0)
+			var y := 1.6 + pow(f, 0.92) * (H - 2.0)
+			var r := lerpf(3.1, 0.35, pow(f, 0.8)) * rng.randf_range(0.85, 1.1)
+			var nb := 10 - int(f * 5.0)
 			rot += 2.39996
 			for b in nb:
-				var a := rot + TAU * float(b) / nb + rng.randf_range(-0.2, 0.2)
+				var a := rot + TAU * float(b) / nb + rng.randf_range(-0.25, 0.25)
 				var dir := Vector3(cos(a), 0, sin(a))
 				var side := Vector3(-dir.z, 0, dir.x)
-				var rr := r * rng.randf_range(0.8, 1.1)
-				var base := Vector3(0, y + 0.25, 0)
-				var under := Vector3(0, y - 0.35, 0)
-				var tip := dir * rr + Vector3(0, -droop, 0)
-				var mid := dir * rr * 0.5 + Vector3(0, -droop * 0.35, 0)
-				var w := rr * 0.42
-				var l := mid + side * w + Vector3(0, 0.05, 0)
-				var rgt := mid - side * w + Vector3(0, 0.05, 0)
-				var dark := Color(0.05, 0.11, 0.07, 0.0)
-				var light := Color(0.13, 0.22, 0.12, 1.0).lerp(Color(0.16, 0.24, 0.11, 1.0), rng.randf())
-				var midc := dark.lerp(light, 0.55); midc.a = 0.5
-				var up := Vector3(0, 1, 0)
-				var nb_ := (dir * 0.6 + up * 0.8).normalized()
-				var i0 := nee.vert(base, up, dark)
-				var i1 := nee.vert(l, (nb_ + side * 0.4).normalized(), midc)
-				var i2 := nee.vert(tip, (dir + up * 0.3).normalized(), light)
-				var i3 := nee.vert(rgt, (nb_ - side * 0.4).normalized(), midc)
-				nee.tri(i0, i1, i2); nee.tri(i0, i2, i3)
-				var u0 := nee.vert(under, -up * 0.3 + dir * 0.7, dark)
-				var u1 := nee.vert(l - Vector3(0, 0.12, 0), (dir - up * 0.2 + side * 0.4).normalized(), midc.darkened(0.25))
-				var u3 := nee.vert(rgt - Vector3(0, 0.12, 0), (dir - up * 0.2 - side * 0.4).normalized(), midc.darkened(0.25))
-				var u2 := nee.vert(tip, dir, light.darkened(0.2))
-				nee.tri(u0, u2, u1); nee.tri(u0, u3, u2)
-		# top spike
-		nee.cyl(Vector3(0, H - 1.4, 0), Vector3(0, H + 0.4, 0), 0.35, 0.0, 6, Color(0.07, 0.14, 0.08, 0.3), Color(0.12, 0.2, 0.1, 1), false)
+				var rr := r * rng.randf_range(0.75, 1.1)
+				var droop := lerpf(0.9, 0.3, f) * rng.randf_range(0.8, 1.2)
+				var tipc := Color(0.20, 0.33, 0.17, 1.0).lerp(Color(0.27, 0.38, 0.17, 1.0), rng.randf())
+				# frond: curved strip from trunk to tip, rising slightly then drooping
+				var segs := 3
+				var prev_l := Vector3(0, y, 0)
+				var prev_r := Vector3(0, y, 0)
+				var prev_c := dark
+				for k in segs:
+					var t1 := float(k + 1) / segs
+					var p := dir * rr * t1 + Vector3(0, y + sin(t1 * PI * 0.6) * 0.25 - droop * t1 * t1, 0)
+					var w := rr * 0.22 * (1.0 - t1 * 0.75) + 0.05
+					var cl := p + side * w
+					var cr := p - side * w
+					var col := dark.lerp(tipc, t1); col.a = t1
+					var up := (Vector3(0, 1, 0) + dir * 0.5).normalized()
+					var i0 := nee.vert(prev_l, up, prev_c); var i1 := nee.vert(cl, up, col)
+					var i2 := nee.vert(cr, up, col); var i3 := nee.vert(prev_r, up, prev_c)
+					nee.tri(i0, i1, i2); nee.tri(i0, i2, i3)
+					# needle tufts hanging off the edges for a ragged silhouette
+					var hang := Vector3(0, -0.28 - rr * 0.05, 0)
+					nee.ftri(cl, cl + hang + dir * 0.1 + side * 0.08, p + dir * 0.05, col.darkened(0.15))
+					nee.ftri(cr, p + dir * 0.05, cr + hang + dir * 0.1 - side * 0.08, col.darkened(0.15))
+					prev_l = cl; prev_r = cr; prev_c = col
+				# tip
+				var tip := dir * (rr + 0.35) + Vector3(0, y - droop - 0.1, 0)
+				var it := nee.vert(tip, Vector3.UP, tipc)
+				var il := nee.vert(prev_l, Vector3.UP, prev_c); var ir := nee.vert(prev_r, Vector3.UP, prev_c)
+				nee.tri(il, it, ir)
+		nee.cyl(Vector3(0, H - 1.8, 0), Vector3(0, H - 0.1, 0), 0.38, 0.0, 6, Color(0.12, 0.2, 0.12, 0.3), Color(0.22, 0.32, 0.17, 1), false)
 	else:
 		bark.cyl(Vector3(0, -0.5, 0), Vector3(0, 2.5, 0), 0.32, 0.25, 5, bark_col, bark_col, false)
-		var cones := 4
+		var cones := 5
 		for k in cones:
 			var f := float(k) / cones
-			var y0 := 1.6 + f * (H - 2.0) * 0.95
-			var r := lerpf(3.0, 0.9, f)
-			nee.cyl(Vector3(0, y0, 0), Vector3(0, y0 + (H - 1.5) / cones * 1.7, 0), r, 0.0, 7,
-				Color(0.07, 0.13, 0.08, 0.2), Color(0.14, 0.22, 0.12, 1), false)
+			var y0 := 1.4 + f * (H - 2.2)
+			var r := lerpf(3.0, 0.8, f)
+			var y1 := y0 + (H - 1.5) / cones * 1.6
+			var base := nee.v.size()
+			var top := nee.vert(Vector3(0, y1, 0), Vector3.UP, Color(0.2, 0.32, 0.17, 1))
+			var pts := 12
+			for i in pts:
+				var a := TAU * i / pts
+				var rj := r * (1.0 if i % 2 == 0 else 0.72)
+				var pp := Vector3(cos(a) * rj, y0 - (0.35 if i % 2 == 0 else 0.0), sin(a) * rj)
+				nee.vert(pp, (Vector3(cos(a), 0.6, sin(a))).normalized(), Color(0.1, 0.18, 0.1, 0.5))
+			for i in pts:
+				nee.tri(top, base + 1 + (i + 1) % pts, base + 1 + i)
 	var mesh := bark.commit(null, nature_mat(0.6, 0.0, 0.95))
 	nee.commit(mesh, nature_mat(1.0, 1.0, 0.85))
 	return mesh
@@ -262,7 +278,7 @@ func dead_tree(variant: int = 0) -> ArrayMesh:
 func rock(variant: int = 0, lod: int = 0) -> ArrayMesh:
 	var mb := MB.new()
 	var nz := FastNoiseLite.new(); nz.seed = 33 + variant; nz.frequency = 0.6; nz.fractal_octaves = 3
-	var col := Color(0.42, 0.41, 0.40).lerp(Color(0.34, 0.33, 0.31), float(variant % 3) / 2.0)
+	var col := Color(0.55, 0.54, 0.52).lerp(Color(0.47, 0.46, 0.43), float(variant % 3) / 2.0)
 	mb.blob(Vector3(0, 0.15, 0), Vector3(1.0, 0.62, 0.85), col, 7 if lod == 0 else 4, 11 if lod == 0 else 6, nz, 0.42, 0.12)
 	return mb.commit(null, nature_mat(0.0, 1.0, 0.9))
 
@@ -272,7 +288,7 @@ func bush(variant: int = 0, berries: bool = false) -> ArrayMesh:
 	var nz := FastNoiseLite.new(); nz.seed = variant; nz.frequency = 1.5
 	for i in 4:
 		var c := Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.25, 0.55), rng.randf_range(-0.4, 0.4))
-		mb.blob(c, Vector3(0.55, 0.45, 0.55) * rng.randf_range(0.8, 1.15), Color(0.13, 0.22, 0.08, 0.8), 4, 7, nz, 0.4)
+		mb.blob(c, Vector3(0.55, 0.45, 0.55) * rng.randf_range(0.8, 1.15), Color(0.2, 0.32, 0.12, 0.8), 4, 7, nz, 0.4)
 	var m := mb.commit(null, nature_mat(0.8, 0.8, 0.85))
 	if berries:
 		var bm := MB.new()
@@ -355,7 +371,7 @@ func axe() -> ArrayMesh:
 	var outline := [Vector2(-0.045, 0.665), Vector2(-0.045, 0.545), Vector2(0.03, 0.55), Vector2(0.12, 0.49), Vector2(0.185, 0.465), Vector2(0.192, 0.565), Vector2(0.185, 0.70), Vector2(0.12, 0.685), Vector2(0.03, 0.655)]
 	var thick := [0.024, 0.024, 0.02, 0.012, 0.003, 0.002, 0.003, 0.012, 0.02]
 	extrude(hb, outline, thick, steel, Color(0.82, 0.83, 0.85))
-	hb.commit(m, vc_mat(0.35, 0.55))
+	hb.commit(m, vc_mat(0.4, 0.3))
 	return m
 
 func knife() -> ArrayMesh:

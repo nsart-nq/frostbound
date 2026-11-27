@@ -382,6 +382,7 @@ func _cave_interior() -> void:
 func _bunker() -> void:
 	var O := UNDER + Vector3(0, -3, -74)
 	var k := Kit.new()
+	k.cell = 12.0
 	var wall := CONCRETE
 	var floor_c := Color(0.32, 0.33, 0.32)
 	# blast door frame at the end of the cave

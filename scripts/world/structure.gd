@@ -16,7 +16,7 @@ var _t := 0.0
 
 func setup(id: String, xf: Transform3D, u: int) -> void:
 	bp = id; uid = u
-	global_transform = xf
+	transform = xf
 	remaining = Items.BLUEPRINTS[id].cost.duplicate()
 	set_meta("blueprint", true)
 	set_meta("kind", "blueprint")

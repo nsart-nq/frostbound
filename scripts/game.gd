@@ -74,7 +74,7 @@ func advance_time(delta: float) -> void:
 		if day >= 8: unlock("survivor_7")
 
 func is_night() -> bool:
-	return time_of_day < 5.5 or time_of_day > 20.5
+	return time_of_day < 5.6 or time_of_day > 18.6
 
 # ------------------------------------------------------------------ input
 func _add_key(action: String, keys: Array, joy_buttons: Array = [], joy_axes: Array = []) -> void:

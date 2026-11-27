@@ -7,6 +7,7 @@ var mbs := {}      # material key -> MB
 var mats := {}     # material key -> Material
 var boxes := []    # [Transform3D, size]
 var root: Node3D
+var cell := 0.0    # >0: split box geometry into spatial cells (better light culling)
 
 func _init() -> void:
 	root = Node3D.new()
@@ -14,11 +15,16 @@ func _init() -> void:
 func mb(key: String = "default", mat: Material = null) -> Mk.MB:
 	if not mbs.has(key):
 		mbs[key] = Mk.MB.new()
-		mats[key] = mat if mat else Mk.vc_mat(0.85)
+		var base := key.split("@")[0]
+		if mat: mats[base] = mat
+		elif not mats.has(base): mats[base] = Mk.vc_mat(0.85)
 	return mbs[key]
 
 func box(center: Vector3, size: Vector3, col: Color, key: String = "default", basis: Basis = Basis(), collide: bool = true) -> void:
-	mb(key).box(center, size, col, basis)
+	var k := key
+	if cell > 0.0 and maxf(size.x, size.z) < cell * 2.5:
+		k = "%s@%d_%d_%d" % [key, floori(center.x / cell), floori(center.y / cell), floori(center.z / cell)]
+	mb(k).box(center, size, col, basis)
 	if collide: boxes.append([Transform3D(basis, center), size])
 
 func collider(center: Vector3, size: Vector3, basis: Basis = Basis()) -> void:
@@ -28,7 +34,7 @@ func finish(xf: Transform3D, solid_meta: String = "") -> Node3D:
 	root.transform = xf
 	for k in mbs.keys():
 		var mi := MeshInstance3D.new()
-		mi.mesh = mbs[k].commit(null, mats[k])
+		mi.mesh = mbs[k].commit(null, mats[k.split("@")[0]])
 		root.add_child(mi)
 	if boxes.size() > 0:
 		var body := StaticBody3D.new()

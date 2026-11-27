@@ -30,11 +30,13 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = COLOR.rgb * (0.8 + 0.4 * v_var);
+	vec3 col = pow(COLOR.rgb, vec3(2.2)) * 1.6 * (0.8 + 0.4 * v_var);
 	col = mix(col, col * vec3(1.1, 1.0, 0.75), clamp(v_var - 0.6, 0.0, 1.0));
-	col = mix(col, vec3(0.88, 0.91, 0.96), v_snow);
+	col = mix(col, vec3(0.62, 0.66, 0.72), v_snow);
 	col *= 1.0 - g_wet * 0.25 * (1.0 - v_snow);
 	ALBEDO = col;
 	ROUGHNESS = mix(rough, 0.5, v_snow);
+	SPECULAR = mix(0.12, 0.4, v_snow);
+	BACKLIGHT = col * 0.35 * COLOR.a;
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 }

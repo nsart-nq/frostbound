@@ -355,8 +355,8 @@ func _chips(pos: Vector3, col: Color) -> void:
 # ------------------------------------------------------------------ building
 func place_blueprint(id: String, xf: Transform3D) -> Structure:
 	var s := Structure.new()
-	add_child(s)
 	s.setup(id, xf, next_uid)
+	add_child(s)
 	structures[next_uid] = s
 	next_uid += 1
 	return s
@@ -515,15 +515,6 @@ func _process(delta: float) -> void:
 		_disc_t = 1.0
 		_discoveries()
 	_ambience(delta)
-	if underground:
-		sky.sun.light_energy = 0.0
-		sky.env.ambient_light_energy = 0.06
-		sky.env.fog_light_color = Color(0.02, 0.02, 0.03)
-		sky.env.fog_density = 0.02
-		sky.env.background_mode = Environment.BG_COLOR
-		sky.env.background_color = Color(0.0, 0.0, 0.0)
-	else:
-		sky.env.background_mode = Environment.BG_SKY
 
 func _ambience(delta: float) -> void:
 	var pp: Vector3 = Game.player.global_position

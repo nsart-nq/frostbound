@@ -122,7 +122,7 @@ func _inst_transform(tr: Dictionary, origin: Vector3) -> Transform3D:
 	return Transform3D(b, tr.p - origin)
 
 func _build_multimeshes() -> void:
-	var near_end := {T_SPRUCE: 210.0, T_BIRCH: 190.0, T_DEAD: 300.0, T_ROCK: 160.0, T_BUSH: 90.0, T_BERRY: 90.0, T_FERN: 60.0}
+	var near_end := {T_SPRUCE: 170.0, T_BIRCH: 170.0, T_DEAD: 300.0, T_ROCK: 160.0, T_BUSH: 90.0, T_BERRY: 90.0, T_FERN: 60.0}
 	var far_end := {T_SPRUCE: 1700.0, T_BIRCH: 900.0, T_DEAD: 300.0, T_ROCK: 900.0}
 	for key in chunk_items.keys():
 		var ci: int = key / NCH; var cj: int = key % NCH
@@ -142,6 +142,7 @@ func _build_multimeshes() -> void:
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
 				mm.use_custom_data = true
+				mm.use_colors = true
 				mm.mesh = meshes["%d|%d|%d" % [type, lod, variant]]
 				mm.instance_count = groups[g].size()
 				for k in groups[g].size():
@@ -149,6 +150,7 @@ func _build_multimeshes() -> void:
 					var tr: Dictionary = trees[id]
 					mm.set_instance_transform(k, _inst_transform(tr, origin))
 					mm.set_instance_custom_data(k, Color(tr.c, 0, 0, 0))
+					mm.set_instance_color(k, Color.WHITE)
 					tr["idx"] = k
 				var mmi := MultiMeshInstance3D.new()
 				mmi.multimesh = mm
@@ -170,12 +172,14 @@ func _build_grass() -> void:
 	var patch := 90.0
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
 	mm.mesh = Mk.grass_clump()
 	mm.instance_count = count
 	var rng := RandomNumberGenerator.new(); rng.seed = 99
 	for k in count:
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(rng.randf_range(0.7, 1.3), rng.randf_range(0.3, 0.7), rng.randf_range(0.7, 1.3)))
 		mm.set_instance_transform(k, Transform3D(b, Vector3(rng.randf_range(-patch * 0.5, patch * 0.5), 0, rng.randf_range(-patch * 0.5, patch * 0.5))))
+		mm.set_instance_color(k, Color.WHITE)
 	grass = MultiMeshInstance3D.new()
 	grass.multimesh = mm
 	var mat := ShaderMaterial.new()

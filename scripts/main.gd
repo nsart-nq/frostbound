@@ -22,6 +22,27 @@ func _ready() -> void:
 	print("WORLD READY ms=", Time.get_ticks_msec(), " trees=", world.forest.trees.size())
 	_build_menu()
 	loading.queue_free()
+	if "--smoke" in OS.get_cmdline_user_args():
+		await _smoke_test()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shots="): await _shot_tour(a.trim_prefix("--shots=").split(","))
+
+func _shot_tour(spots: PackedStringArray) -> void:
+	menu.queue_free(); menu = null
+	_world_dirty = true
+	_begin_play()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	await get_tree().create_timer(1.0).timeout
+	for spot in spots:
+		var parts := spot.split(":")
+		var t := float(parts[2]) if parts.size() > 2 else 11.0
+		await _tour(PackedStringArray([parts[0] + ":" + (parts[1] if parts.size() > 1 else "x") + ":" + str(t)]), 0.1)
+		if parts.size() > 1 and parts[1] == "x": pass
+		for i in 40: await get_tree().process_frame
+		var img := get_viewport().get_texture().get_image()
+		img.save_png("/tmp/shots/g_%s.png" % spot.replace(":", "_"))
+		print("SHOT ", spot)
+	get_tree().quit()
 
 func _show_loading() -> void:
 	loading = CanvasLayer.new(); loading.layer = 20
@@ -425,8 +446,8 @@ func _tour(spots: PackedStringArray, dt: float) -> void:
 			"meadow": pos = Vector3(330, 0, 330); yaw = 0.2
 			"underground": pos = world.landmarks.cave_entry_point; yaw = 0.0
 			"bunker": pos = world.landmarks.bunker_spawn + Vector3(0, 0, 4); yaw = 0.0
-			"hangarin": pos = world.landmarks.bunker_spawn + Vector3(0, -10, -60); yaw = PI
-		if parts.size() > 1: yaw = float(parts[1])
+			"hangarin": pos = world.landmarks.bunker_plane.global_position + Vector3(6, 1.5, 16); yaw = 0.3
+		if parts.size() > 1 and parts[1] != "x": yaw = float(parts[1])
 		if parts.size() > 2: Game.time_of_day = float(parts[2])
 		var under := name_ in ["underground", "bunker", "hangarin"]
 		world.underground = under; Game.player_indoors = under; world._set_underground(under)
@@ -438,3 +459,79 @@ func _tour(spots: PackedStringArray, dt: float) -> void:
 		player.pitch = -0.05
 		print("TOUR ", name_)
 		await get_tree().create_timer(dt).timeout
+
+
+# --------------------------------------------------------------- automated smoke test (headless)
+func _check(cond: bool, what: String) -> void:
+	print(("PASS " if cond else "FAIL ") + what)
+
+func _smoke_test() -> void:
+	await _new_game(1)
+	# skip intro
+	await get_tree().create_timer(0.5).timeout
+	_begin_play()
+	var p := player
+	_check(p.has("axe") and p.has("knife") and p.has("flint"), "starting tools")
+	# gather and craft
+	p.add_item("fiber", 6, true); p.add_item("stick", 20, true); p.add_item("stone", 10, true); p.add_item("log", 10, true)
+	p.add_item("hide", 4, true); p.add_item("cloth", 2, true); p.add_item("raw_meat", 2, true)
+	for r in Items.RECIPES:
+		if r.id == "rope":
+			for k in r.in.keys(): p.remove_item(k, r.in[k])
+			for k in r.out.keys(): p.add_item(k, r.out[k], true)
+	_check(p.has("rope"), "craft rope")
+	# place + fill a campfire blueprint
+	var xf := Transform3D(Basis(), p.global_position + Vector3(3, 0, 0))
+	xf.origin.y = world.ground_height(xf.origin)
+	var s := world.place_blueprint("campfire", xf)
+	var guard := 0
+	while not s.built and guard < 50:
+		s.add_material(p); guard += 1
+	_check(s.built, "campfire built from blueprint")
+	await get_tree().process_frame
+	_check(s.light_fire(), "light fire")
+	world.interact(s, p)
+	_check(p.has("cooked_meat"), "cook meat on fire")
+	var c := world.climate_at(s.global_position + Vector3(1, 0, 0), p)
+	_check(c.fire > 0.3, "fire warms nearby")
+	# bed + save/load
+	var bxf := Transform3D(Basis(), p.global_position + Vector3(-4, 0, 0))
+	bxf.origin.y = world.ground_height(bxf.origin)
+	var bed := world.place_blueprint("bed", bxf)
+	while not bed.built and guard < 120:
+		bed.add_material(p); guard += 1
+	_check(bed.built, "bed built")
+	_check(Game.save_game("test"), "save game")
+	var data := Game.load_data(1)
+	_check(data.get("world", {}).get("structures", []).size() == 2, "save contains structures")
+	# chop a tree
+	var tid := -1
+	for i in world.forest.trees.size():
+		if world.forest.trees[i].t == Forest.T_SPRUCE: tid = i; break
+	var felled := false
+	for i in 10: felled = world.forest.damage_tree(tid, 25.0, Vector3.ZERO) or felled
+	_check(felled, "tree can be felled")
+	# ship panel + plane loot + code
+	_check(world.landmarks.containers.has("plane_cargo"), "plane cargo exists")
+	var loot := world.landmarks.open_container(world.landmarks.containers["plane_cargo"])
+	_check(loot.has("rifle") and loot.has("note_plane"), "plane has rifle and note")
+	_check(not world.try_code("0000") or Game.bunker_code == "0000", "wrong code rejected")
+	_check(world.try_code(Game.bunker_code), "correct code opens bunker")
+	# cave teleport
+	world.enter_cave(p)
+	await get_tree().create_timer(1.0).timeout
+	_check(world.underground and p.global_position.y < -800.0, "enter cave")
+	world.exit_cave(p)
+	await get_tree().create_timer(1.0).timeout
+	_check(not world.underground, "exit cave")
+	# summit achievement
+	p.global_position = world.terrain.peak_world + Vector3(0, 2, 0)
+	await get_tree().create_timer(0.5).timeout
+	_check(Game.achievements_unlocked.has("summit"), "summit achievement")
+	# stats tick
+	var w0 := p.water
+	await get_tree().create_timer(1.0).timeout
+	_check(p.water < w0, "thirst decreases over time")
+	_check(world.creatures.size() > 0, "wildlife spawned (%d)" % world.creatures.size())
+	print("SMOKE DONE")
+	get_tree().quit()

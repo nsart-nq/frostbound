@@ -10,8 +10,8 @@ uniform vec2 terrain_origin = vec2(-1024.0);
 uniform float terrain_size = 2048.0;
 uniform float terrain_res = 513.0;
 uniform float patch_size = 96.0;
-uniform vec3 base_col : source_color = vec3(0.07, 0.11, 0.03);
-uniform vec3 tip_col : source_color = vec3(0.36, 0.40, 0.15);
+uniform vec3 base_col : source_color = vec3(0.16, 0.24, 0.07);
+uniform vec3 tip_col : source_color = vec3(0.52, 0.56, 0.24);
 
 varying float v_t;
 varying float v_fade;
@@ -59,8 +59,9 @@ void vertex() {
 
 void fragment() {
 	vec3 c = mix(base_col, tip_col, v_t * v_t);
-	ALBEDO = c * (0.65 + 0.55 * COLOR.r);
+	ALBEDO = pow(c * (0.65 + 0.55 * COLOR.r), vec3(2.2)) * 1.6;
 	BACKLIGHT = vec3(0.25, 0.3, 0.1) * v_t;
 	ROUGHNESS = 0.9;
+	SPECULAR = 0.08;
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 }
