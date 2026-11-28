@@ -1,0 +1,149 @@
+{
+ "sfx": {
+  "animal_die": [
+   "animal_die_1.ogg"
+  ],
+  "animal_hurt": [
+   "animal_hurt_1.ogg",
+   "animal_hurt_2.ogg"
+  ],
+  "bear": [
+   "bear_1.ogg",
+   "bear_2.ogg"
+  ],
+  "bird": [
+   "bird_1.ogg",
+   "bird_2.ogg",
+   "bird_3.ogg",
+   "bird_4.ogg"
+  ],
+  "book_open": [
+   "book_open_1.ogg"
+  ],
+  "build": [
+   "build_1.ogg",
+   "build_2.ogg",
+   "build_3.ogg",
+   "build_4.ogg"
+  ],
+  "chop": [
+   "chop_1.ogg",
+   "chop_2.ogg",
+   "chop_3.ogg",
+   "chop_4.ogg",
+   "chop_5.ogg"
+  ],
+  "creature": [
+   "creature_1.ogg",
+   "creature_2.ogg",
+   "creature_3.ogg"
+  ],
+  "door": [
+   "door_1.ogg"
+  ],
+  "eat": [
+   "eat_1.ogg",
+   "eat_2.ogg",
+   "eat_3.ogg"
+  ],
+  "gunshot": [
+   "gunshot_1.ogg"
+  ],
+  "heartbeat": [
+   "heartbeat_1.ogg"
+  ],
+  "hit_rock": [
+   "hit_rock_1.ogg",
+   "hit_rock_2.ogg",
+   "hit_rock_3.ogg",
+   "hit_rock_4.ogg"
+  ],
+  "ignite": [
+   "ignite_1.ogg"
+  ],
+  "metal_slam": [
+   "metal_slam_1.ogg"
+  ],
+  "page": [
+   "page_1.ogg",
+   "page_2.ogg",
+   "page_3.ogg",
+   "page_4.ogg"
+  ],
+  "pickup": [
+   "pickup_1.ogg",
+   "pickup_2.ogg",
+   "pickup_3.ogg"
+  ],
+  "pickup_stone": [
+   "pickup_stone_1.ogg"
+  ],
+  "rustle": [
+   "rustle_1.ogg",
+   "rustle_2.ogg",
+   "rustle_3.ogg",
+   "rustle_4.ogg",
+   "rustle_5.ogg"
+  ],
+  "step": [
+   "step_1.ogg",
+   "step_2.ogg",
+   "step_3.ogg",
+   "step_4.ogg",
+   "step_5.ogg",
+   "step_6.ogg"
+  ],
+  "step_snow": [
+   "step_snow_1.ogg",
+   "step_snow_2.ogg",
+   "step_snow_3.ogg",
+   "step_snow_4.ogg",
+   "step_snow_5.ogg",
+   "step_snow_6.ogg"
+  ],
+  "step_stone": [
+   "step_stone_1.ogg",
+   "step_stone_2.ogg",
+   "step_stone_3.ogg",
+   "step_stone_4.ogg",
+   "step_stone_5.ogg",
+   "step_stone_6.ogg"
+  ],
+  "swing": [
+   "swing_1.ogg",
+   "swing_2.ogg",
+   "swing_3.ogg"
+  ],
+  "thunder": [
+   "thunder_1.ogg"
+  ],
+  "tree_fall": [
+   "tree_fall_1.ogg"
+  ],
+  "tree_land": [
+   "tree_land_1.ogg",
+   "tree_land_2.ogg"
+  ],
+  "unlock": [
+   "unlock_1.ogg"
+  ]
+ },
+ "amb": [
+  "fire.ogg",
+  "forest.ogg",
+  "ocean.ogg",
+  "rain.ogg",
+  "wind.ogg"
+ ],
+ "music": [
+  "bunker.ogg",
+  "combat.ogg",
+  "discovery.ogg",
+  "ending.ogg",
+  "intro.ogg",
+  "menu.ogg",
+  "mystery.ogg",
+  "night.ogg",
+  "summit.ogg"
+ ]
+}

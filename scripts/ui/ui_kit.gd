@@ -87,12 +87,13 @@ static func panel_box(col: Color = BG, radius: int = 6, border: Color = LINE) ->
 	return p
 
 static func center_panel(parent: Control, w: int, h: int, style: StyleBox = null) -> PanelContainer:
+	## Centred panel that stays centred at any window size (CenterContainer fills the parent).
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.mouse_filter = Control.MOUSE_FILTER_PASS
+	parent.add_child(cc)
 	var pc := PanelContainer.new()
 	pc.custom_minimum_size = Vector2(w, h)
-	pc.set_anchors_preset(Control.PRESET_CENTER)
-	pc.position = Vector2(-w * 0.5, -h * 0.5)
-	pc.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	pc.grow_vertical = Control.GROW_DIRECTION_BOTH
 	if style: pc.add_theme_stylebox_override("panel", style)
-	parent.add_child(pc)
+	cc.add_child(pc)
 	return pc

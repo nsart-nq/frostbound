@@ -137,6 +137,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if screen_name == "book": close_screen()
 		elif screen == null: open_book()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("map_toggle"):
+		if screen_name == "map": close_screen()
+		elif screen == null: open_map()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("pause"):
 		if screen != null:
 			close_screen()
@@ -317,66 +321,21 @@ func _craft(r: Dictionary) -> void:
 	Sfx.play("build", -6.0, 1.4)
 	_fill_inventory()
 
-# ---- build book
-var book_cat := "fire"
-var book_pages: HBoxContainer
+# ---- build book (leather notebook with 3D previews)
 func open_book() -> void:
-	var bg := _dim_bg()
-	var paper := UiKit.panel_box(UiKit.PAPER, 10, Color(0.4, 0.3, 0.2, 0.8))
-	paper.set_border_width_all(3)
-	var pc := UiKit.center_panel(bg, 1120, 660, paper)
-	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 10)
-	pc.add_child(vb)
-	var top := HBoxContainer.new()
-	top.add_child(UiKit.label(L.t("build_book"), 44, UiKit.INK, UiKit.font_hand))
-	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(sp)
-	top.add_child(UiKit.label(L.t("book_help"), 22, Color(0.35, 0.28, 0.2), UiKit.font_hand))
-	vb.add_child(top)
-	var tabs := HBoxContainer.new(); tabs.add_theme_constant_override("separation", 6)
-	for c in Items.BUILD_CATEGORIES:
-		var cc: String = c
-		var tb := Button.new(); tb.text = L.t("cat_" + c)
-		tb.add_theme_font_override("font", UiKit.font_hand); tb.add_theme_font_size_override("font_size", 26)
-		var s := UiKit.panel_box(Color(0.8, 0.74, 0.6) if c != book_cat else Color(0.62, 0.5, 0.34), 4, Color(0.4, 0.3, 0.2, 0.6))
-		tb.add_theme_stylebox_override("normal", s); tb.add_theme_stylebox_override("hover", s)
-		tb.add_theme_color_override("font_color", UiKit.INK); tb.add_theme_color_override("font_hover_color", UiKit.INK)
-		tb.pressed.connect(func(): book_cat = cc; Sfx.play("ui"); open_book())
-		tabs.add_child(tb)
-	vb.add_child(tabs)
-	var grid := GridContainer.new(); grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 14); grid.add_theme_constant_override("v_separation", 14)
-	for id in Items.BLUEPRINTS.keys():
-		if Items.BLUEPRINTS[id].cat != book_cat: continue
-		grid.add_child(_bp_card(id))
-	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(1080, 500)
-	sc.add_child(grid)
-	vb.add_child(sc)
-	_open("book", bg)
+	var bk := BuildBook.new()
+	bk.player = player
+	bk.on_close = close_screen
+	_open("book", bk)
 
-func _bp_card(id: String) -> Control:
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(345, 150)
-	var s := UiKit.panel_box(Color(0.93, 0.89, 0.78), 6, Color(0.45, 0.35, 0.22, 0.5))
-	var sh := s.duplicate(); sh.border_color = Color(0.7, 0.35, 0.1); sh.set_border_width_all(2)
-	b.add_theme_stylebox_override("normal", s); b.add_theme_stylebox_override("hover", sh); b.add_theme_stylebox_override("pressed", sh)
-	var vb := VBoxContainer.new(); vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.set_anchors_preset(Control.PRESET_FULL_RECT); vb.offset_left = 14; vb.offset_top = 8; vb.offset_right = -14
-	vb.add_child(UiKit.label(L.bp(id), 30, UiKit.INK, UiKit.font_hand))
-	var d := UiKit.label(L.t("bpd_" + id), 16, Color(0.3, 0.24, 0.18))
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; d.custom_minimum_size = Vector2(310, 0)
-	vb.add_child(d)
-	var parts := []
-	var cost: Dictionary = Items.BLUEPRINTS[id].cost
-	for k in cost.keys():
-		var have: int = player.inventory.get(k, 0)
-		parts.append("%s %d/%d" % [L.item(k), have, cost[k]])
-	var cl := UiKit.label("  ·  ".join(parts), 15, Color(0.45, 0.2, 0.1), UiKit.font_bold)
-	cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; cl.custom_minimum_size = Vector2(310, 0)
-	vb.add_child(cl)
-	for c in vb.get_children(): c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(vb)
-	b.pressed.connect(func(): Sfx.play("ui"); close_screen(); player.builder.start(id))
-	return b
+# ---- island map
+func open_map() -> void:
+	if not player.has("map"):
+		Game.toast(L.t("no_map"), "warn"); return
+	var mv := MapView.new()
+	mv.player = player
+	mv.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: close_screen())
+	_open("map", mv)
 
 # ---- storage box
 var _store: Structure

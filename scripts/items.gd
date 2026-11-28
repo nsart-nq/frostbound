@@ -49,6 +49,7 @@ const ITEMS := {
 	"note_temple": {"type": "note", "stack": 1, "color": Color(0.8, 0.75, 0.6)},
 	"keycard": {"type": "misc", "stack": 1, "color": Color(0.9, 0.7, 0.1)},
 	"lantern": {"type": "tool", "stack": 1, "color": Color(0.9, 0.8, 0.4)},
+	"map": {"type": "map", "stack": 1, "color": Color(0.88, 0.82, 0.66)},
 }
 
 # Inventory crafting (combine on the backpack mat)

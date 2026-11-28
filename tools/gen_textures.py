@@ -237,3 +237,36 @@ def fabric(S=512):
 
 if __name__ == "__main__" and "fur" in __import__("sys").argv:
     fur(); fabric()
+
+def paper(S=1024):
+    """Aged expedition-notebook paper: fibres, blotches, darker edges."""
+    rng = np.random.default_rng(21)
+    base = np.ones((S, S)) * 0.88
+    fib = ndimage.gaussian_filter(rng.normal(0, 1, (S, S)), (0.6, 6), mode="wrap") * 0.03
+    blot = ndimage.gaussian_filter(rng.normal(0, 1, (S, S)), 40, mode="wrap") * 0.9
+    v = base + fib + blot * 0.06
+    yy, xx = np.mgrid[0:S, 0:S] / S
+    edge = np.minimum.reduce([xx, yy, 1 - xx, 1 - yy])
+    v *= 0.86 + 0.14 * np.clip(edge * 9, 0, 1)
+    img = np.dstack((v * 0.96, v * 0.9, v * 0.76)) * 255
+    # a few coffee/water stains
+    im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGB")
+    d = ImageDraw.Draw(im, "RGBA")
+    r = random.Random(3)
+    for i in range(3):
+        cx, cy, rr = r.uniform(100, S - 100), r.uniform(100, S - 100), r.uniform(50, 110)
+        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], outline=(120, 90, 50, 40), width=6)
+    im.filter(ImageFilter.GaussianBlur(0.6)).save(f"{OUT}/paper_albedo.jpg", quality=92)
+    print("paper")
+
+def leather(S=512):
+    rng = np.random.default_rng(8)
+    n = ndimage.gaussian_filter(rng.normal(0, 1, (S, S)), 1.2, mode="wrap")
+    cells = ndimage.gaussian_filter(rng.normal(0, 1, (S, S)), 5, mode="wrap")
+    v = 0.36 + n * 0.03 + cells * 0.35
+    img = np.dstack((v * 0.75, v * 0.45, v * 0.28)) * 255
+    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGB").save(f"{OUT}/leather_albedo.jpg", quality=92)
+    print("leather")
+
+if __name__ == "__main__" and "book" in __import__("sys").argv:
+    paper(); leather()

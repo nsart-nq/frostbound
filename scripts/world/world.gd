@@ -17,6 +17,11 @@ var _spawn_t := 0.0
 var _disc_t := 0.0
 var _amb := {}
 var aircraft: Aircraft
+const EXP_RES := 128
+var explored := PackedByteArray()
+var _exp_img: Image
+var _exp_tex: ImageTexture
+var _exp_dirty := true
 var flying := false
 var _pack := 0
 
@@ -301,7 +306,7 @@ func melee(o: Object, pos: Vector3, dmg: float, tool: String, p: Player) -> void
 		elif tool == "knife" and randf() < 0.3:
 			forest.spawn_drop("stick", 1, pos + (p.global_position - pos).normalized() * 0.6 - Vector3(0, pos.y - ground_height(pos), 0))
 	elif k == "rock":
-		Sfx.play_at("hit", pos, -2.0, 1.5)
+		Sfx.play_at("hit_rock", pos, -2.0)
 		if randf() < 0.25: forest.spawn_drop("stone", 1, Vector3(pos.x, ground_height(pos) + 0.05, pos.z) + (p.global_position - pos).normalized() * 0.8)
 	elif k == "berry_bush" and tool == "knife":
 		p.add_item("fiber", 1)
@@ -428,6 +433,7 @@ func enter_cave(p: Player) -> void:
 	p.yaw = 0.0
 	Game.unlock("cave")
 	_set_underground(true)
+	Music.event("night")
 
 func exit_cave(p: Player) -> void:
 	if is_instance_valid(Game.hud): Game.hud.fade(0.6)
@@ -450,6 +456,8 @@ func try_code(code: String) -> bool:
 		Game.flags["bunker_open"] = true
 		open_bunker_door(true)
 		Game.unlock("bunker")
+		Sfx.play("unlock")
+		Music.event("bunker")
 		return true
 	return false
 
@@ -519,6 +527,15 @@ func _process(delta: float) -> void:
 	if _disc_t <= 0.0:
 		_disc_t = 1.0
 		_discoveries()
+		if not underground: reveal(Game.player.global_position, 110.0 + clampf((Game.player.global_position.y - 40.0) * 0.6, 0.0, 260.0))
+		Music.set_combat(_threatened())
+	_bird_t -= delta
+	if _bird_t <= 0.0:
+		_bird_t = randf_range(7.0, 22.0)
+		var pp: Vector3 = Game.player.global_position
+		if not underground and Game.daylight > 0.4 and pp.y < 180.0 and forest.terrain.forest_density(pp.x, pp.z) > 0.25:
+			var off := Vector3(randf_range(-25, 25), randf_range(6, 14), randf_range(-25, 25))
+			Sfx.play_at("bird", pp + off, -6.0, randf_range(0.9, 1.15))
 	_ambience(delta)
 
 func _ambience(delta: float) -> void:
@@ -535,14 +552,59 @@ func _ambience(delta: float) -> void:
 		var pl: AudioStreamPlayer = _amb[k]
 		pl.volume_db = move_toward(pl.volume_db, targets[k], delta * 20.0)
 
+var _bird_t := 5.0
+
+func _threatened() -> bool:
+	var pp: Vector3 = Game.player.global_position
+	for c in creatures:
+		if is_instance_valid(c) and c.is_hostile() and c.state in ["chase", "attack"] and c.global_position.distance_to(pp) < 40.0:
+			return true
+	return false
+
+func _exp_init() -> void:
+	if explored.size() != EXP_RES * EXP_RES:
+		explored.resize(EXP_RES * EXP_RES)
+		explored.fill(0)
+
+## Mark the area around a point as explored (radius grows with altitude: you see further from up high)
+func reveal(p: Vector3, radius: float) -> void:
+	_exp_init()
+	var cell := Terrain.SIZE / EXP_RES
+	var ci := int((p.x + Terrain.HALF) / cell); var cj := int((p.z + Terrain.HALF) / cell)
+	var r := int(ceil(radius / cell))
+	for j in range(maxi(cj - r, 0), mini(cj + r + 1, EXP_RES)):
+		for i in range(maxi(ci - r, 0), mini(ci + r + 1, EXP_RES)):
+			var d := Vector2(i - ci, j - cj).length() * cell
+			if d <= radius:
+				var v := int(clampf((1.0 - d / radius) * 2.0, 0.0, 1.0) * 255.0)
+				var k := j * EXP_RES + i
+				if v > explored[k]:
+					explored[k] = v
+					_exp_dirty = true
+
+func is_explored(p: Vector3) -> bool:
+	_exp_init()
+	var cell := Terrain.SIZE / EXP_RES
+	var i := clampi(int((p.x + Terrain.HALF) / cell), 0, EXP_RES - 1); var j := clampi(int((p.z + Terrain.HALF) / cell), 0, EXP_RES - 1)
+	return explored[j * EXP_RES + i] > 60
+
+func explored_texture() -> ImageTexture:
+	_exp_init()
+	if _exp_dirty or _exp_tex == null:
+		_exp_img = Image.create_from_data(EXP_RES, EXP_RES, false, Image.FORMAT_L8, explored)
+		if _exp_tex == null: _exp_tex = ImageTexture.create_from_image(_exp_img)
+		else: _exp_tex.update(_exp_img)
+		_exp_dirty = false
+	return _exp_tex
+
 func _discoveries() -> void:
 	var pp: Vector3 = Game.player.global_position
 	if not Game.flags.get("found_plane", false) and pp.distance_to(terrain.plane_pos) < 28.0:
-		Game.flags["found_plane"] = true; Game.unlock("plane"); Game.toast(L.t("disc_plane"), "story")
+		Game.flags["found_plane"] = true; Game.unlock("plane"); Game.toast(L.t("disc_plane"), "story"); Music.event("discovery")
 	if not Game.flags.get("found_temple", false) and pp.distance_to(terrain.temple_pos) < 32.0:
-		Game.flags["found_temple"] = true; Game.unlock("temple"); Game.toast(L.t("disc_temple"), "story")
+		Game.flags["found_temple"] = true; Game.unlock("temple"); Game.toast(L.t("disc_temple"), "story"); Music.event("mystery")
 	if not Game.flags.get("found_camp", false) and pp.distance_to(terrain.camp_pos) < 40.0:
-		Game.flags["found_camp"] = true; Game.toast(L.t("disc_camp"), "story")
+		Game.flags["found_camp"] = true; Game.toast(L.t("disc_camp"), "story"); Music.event("night")
 	if not Game.flags.get("found_cabin", false) and pp.distance_to(terrain.cabin_pos) < 20.0:
 		Game.flags["found_cabin"] = true; Game.toast(L.t("disc_cabin"), "story")
 	if not Game.flags.get("found_cave", false) and pp.distance_to(terrain.cave_pos) < 25.0:
@@ -605,7 +667,8 @@ func serialize() -> Dictionary:
 	var st := []
 	for s in structures.values(): st.append(s.serialize())
 	return {"forest": forest.serialize(), "landmarks": landmarks.serialize(), "structures": st,
-		"next_uid": next_uid, "weather": sky.weather, "underground": underground}
+		"next_uid": next_uid, "weather": sky.weather, "underground": underground,
+		"explored": Marshalls.raw_to_base64(explored)}
 
 func restore(d: Dictionary) -> void:
 	forest.restore(d.get("forest", {}))
@@ -624,6 +687,9 @@ func restore(d: Dictionary) -> void:
 		if not s.built: s.set_meta("blueprint", true)
 		structures[s.uid] = s
 	next_uid = int(d.get("next_uid", next_uid))
+	if d.has("explored"):
+		explored = Marshalls.base64_to_raw(d.explored)
+		_exp_dirty = true
 	sky.set_weather(d.get("weather", "clear"))
 	if Game.flags.get("bunker_open", false): open_bunker_door(false)
 	if Game.flags.get("hangar_open", false):

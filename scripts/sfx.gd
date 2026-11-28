@@ -7,6 +7,31 @@ var ambience := {}
 var _pool: Array[AudioStreamPlayer3D] = []
 var _pool2d: Array[AudioStreamPlayer] = []
 
+var real := {}   # name -> Array[AudioStream] (CC0 recordings from assets/audio)
+
+func _load_real() -> void:
+	var f := FileAccess.open("res://assets/audio/manifest.json", FileAccess.READ)
+	if f == null: return
+	var m = JSON.parse_string(f.get_as_text())
+	if not (m is Dictionary): return
+	for name_ in m.sfx.keys():
+		var arr: Array = []
+		for file in m.sfx[name_]:
+			var st = load("res://assets/audio/sfx/" + file)
+			if st: arr.append(st)
+		if arr.size() > 0: real[name_] = arr
+	for file in m.amb:
+		var st2 = load("res://assets/audio/amb/" + file)
+		if st2 is AudioStreamOggVorbis:
+			st2.loop = true
+			ambience[file.get_basename()] = st2
+
+func pick(name_: String) -> AudioStream:
+	if real.has(name_):
+		var arr: Array = real[name_]
+		return arr[randi() % arr.size()]
+	return streams.get(name_)
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	streams["chop"] = _make(0.28, func(t, i): return _noise() * exp(-t * 30.0) * 0.9 + sin(t * TAU * 140.0) * exp(-t * 18.0) * 0.6)
@@ -38,11 +63,12 @@ func _ready() -> void:
 	ambience["fire"] = _loop(3.0, func(t, i): return _bandnoise(i, 0.15) * 0.25 + (_noise() * 0.7 if randf() < 0.002 else 0.0))
 	ambience["forest"] = _loop(8.0, func(t, i): return _bandnoise(i, 0.03) * 0.25 + (sin(t * TAU * (2800.0 + sin(t * 40.0) * 400.0)) * 0.08 * maxf(sin(t * TAU / 8.0 * 3.0) - 0.85, 0.0) * 6.0))
 	ambience["cave"] = _loop(5.0, func(t, i): return _bandnoise(i, 0.01) * 0.5 + (sin(t * TAU * 900.0) * exp(-fmod(t, 2.3) * 10.0) * 0.1))
-	for i in 12:
+	_load_real()
+	for i in 16:
 		var p := AudioStreamPlayer3D.new()
 		p.max_distance = 120.0; p.unit_size = 6.0
 		add_child(p); _pool.append(p)
-	for i in 6:
+	for i in 10:
 		var p2 := AudioStreamPlayer.new(); add_child(p2); _pool2d.append(p2)
 
 var _b := [0.0, 0.0]
@@ -81,16 +107,18 @@ func _loop(dur: float, f: Callable) -> AudioStreamWAV:
 	return w
 
 func play(name_: String, vol_db: float = 0.0, pitch: float = 1.0) -> void:
-	if not streams.has(name_): return
+	var st := pick(name_)
+	if st == null: return
 	for p in _pool2d:
 		if not p.playing:
-			p.stream = streams[name_]; p.volume_db = vol_db; p.pitch_scale = pitch; p.play(); return
+			p.stream = st; p.volume_db = vol_db; p.pitch_scale = pitch; p.play(); return
 
 func play_at(name_: String, pos: Vector3, vol_db: float = 0.0, pitch: float = -1.0) -> void:
-	if not streams.has(name_): return
+	var st := pick(name_)
+	if st == null: return
 	for p in _pool:
 		if not p.playing:
-			p.stream = streams[name_]; p.volume_db = vol_db
+			p.stream = st; p.volume_db = vol_db
 			p.pitch_scale = pitch if pitch > 0.0 else randf_range(0.9, 1.1)
 			p.global_position = pos; p.play(); return
 

@@ -165,7 +165,7 @@ func add_item(id: String, n: int = 1, quiet: bool = false) -> int:
 	inventory[id] = have + add
 	if not quiet:
 		Game.toast("+%d %s" % [add, L.item(id)], "item")
-		Sfx.play("pickup")
+		Sfx.play("pickup_stone" if id == "stone" else ("rustle" if id in ["fiber", "herbs", "berries"] else "pickup"), -4.0)
 	Game.emit_signal("inventory_changed")
 	if Items.info(id).type in ["tool", "weapon"] and is_instance_valid(Game.hud): Game.hud.refresh_hotbar()
 	if id == "solar_panel": Game.unlock("solar")
@@ -213,6 +213,8 @@ func consume(id: String) -> void:
 			else: equip(id)
 		"note":
 			if is_instance_valid(Game.hud): Game.hud.show_note(id)
+		"map":
+			if is_instance_valid(Game.hud): Game.hud.open_map()
 	Game.emit_signal("inventory_changed")
 
 func quick_eat() -> void:
@@ -320,10 +322,13 @@ func _move(delta: float) -> void:
 		if _step_t <= 0.0:
 			_step_t = 2.4
 			var snow := global_position.y > Terrain.SNOW_LINE - 10.0
-			Sfx.play("step_snow" if snow else "step", -14.0 if crouching else -8.0, randf_range(0.85, 1.15))
+			var stone := Game.player_indoors or get_floor_normal().y < 0.8
+			var nm := "step_snow" if snow else ("step_stone" if stone else "step")
+			Sfx.play(nm, -16.0 if crouching else -9.0, randf_range(0.9, 1.1))
 	if not _peak_checked and global_position.y > Game.world.terrain.peak_world.y - 12.0 and Game.world.terrain.peak_world.distance_to(global_position) < 60.0:
 		_peak_checked = true
 		Game.unlock("summit")
+		Music.event("summit")
 
 func _update_stats(delta: float) -> void:
 	var sprint_mul := 1.6 if Input.is_action_pressed("sprint") else 1.0
@@ -366,6 +371,7 @@ func _update_stats(delta: float) -> void:
 	else:
 		torch_light.light_energy = move_toward(torch_light.light_energy, 0.0, delta * 8.0)
 	_hurt_t = maxf(_hurt_t - delta, 0.0)
+	Music.set_heartbeat(health)
 	if health <= 0.0: die()
 
 func damage(amount: float, source: String = "") -> void:

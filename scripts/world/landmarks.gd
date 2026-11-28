@@ -18,6 +18,7 @@ var cave_exit_point := Vector3.ZERO
 var bunker_spawn := Vector3.ZERO
 var camp_fire_pos := Vector3.ZERO
 var camp_spawns: Array = []
+var map_node: Node3D
 
 const STONE := Color(0.46, 0.45, 0.42)
 const MOSS := Color(0.28, 0.34, 0.2)
@@ -205,6 +206,13 @@ func _ship() -> void:
 	var b := terrain.ship_beach
 	_container("beach_1", Vector3(b.x + 3, _ground(b.x + 3, b.z + 2), b.z + 2), 0.4, {"energy_bar": 3, "water_bottle": 2, "bandage": 2})
 	_container("beach_2", Vector3(b.x - 6, _ground(b.x - 6, b.z + 5), b.z + 5), 1.2, {"cloth": 2, "rope": 1, "stick": 4})
+	# the island map lies in the sand next to the first crate
+	if not Game.flags.get("map_taken", false):
+		var mp := Vector3(b.x + 4.5, _ground(b.x + 4.5, b.z + 0.5) + 0.02, b.z + 0.5)
+		var map_pick := Pickup.create("map", 1, mp, 0.4)
+		map_node = map_pick
+		map_pick.taken.connect(func(): Game.flags["map_taken"] = true; Game.toast(L.t("map_found"), "story"))
+		add_child(map_pick)
 	# debris
 	for i in 8:
 		var dp := b + Vector3(randf_range(-18, 18), 0, randf_range(-6, 14))
@@ -737,6 +745,8 @@ func restore(d: Dictionary) -> void:
 		if containers.has(id): containers[id].set_meta("kind", "container_empty")
 	for id in d.get("panels", []):
 		panels_taken[id] = true
+	if Game.flags.get("map_taken", false) and is_instance_valid(map_node):
+		map_node.queue_free()
 	_apply_panels(self)
 
 func _apply_panels(n: Node) -> void:

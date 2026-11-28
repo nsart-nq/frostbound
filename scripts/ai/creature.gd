@@ -272,7 +272,7 @@ func _call() -> void:
 	_sound_cd = randf_range(4.0, 9.0)
 	match species:
 		"wolf": Sfx.play_at("growl", global_position, 2.0, 1.3)
-		"bear": Sfx.play_at("growl", global_position, 6.0, 0.7)
+		"bear": Sfx.play_at("bear", global_position, 4.0, randf_range(0.8, 0.95))
 		"creature": Sfx.play_at("creature", global_position, 4.0)
 		"deer": Sfx.play_at("growl", global_position, -2.0, 1.8)
 
@@ -294,7 +294,7 @@ func hurt(dmg: float, from: Vector3) -> void:
 	if state == "dead": return
 	hp -= dmg
 	alerted = true
-	Sfx.play_at("hit", global_position)
+	Sfx.play_at("animal_hurt" if species != "creature" else "creature", global_position, 0.0, randf_range(0.9, 1.1) if species != "rabbit" else 1.6)
 	var tw := create_tween()
 	tw.tween_property(visual, "scale", Vector3(1.08, 0.92, 1.08), 0.05)
 	tw.tween_property(visual, "scale", Vector3.ONE, 0.12)
@@ -312,7 +312,7 @@ func die() -> void:
 	state = "dead"
 	set_meta("kind", "corpse")
 	collision_layer = 2
-	Sfx.play_at("growl" if species != "rabbit" else "hit", global_position, -4.0, 0.6)
+	Sfx.play_at("animal_die", global_position, -2.0, 0.8 if species in ["bear", "deer"] else 1.1)
 	if species in ["deer", "rabbit", "wolf", "bear"]:
 		Game.flags["kills"] = int(Game.flags.get("kills", 0)) + 1
 		Game.unlock("hunter")

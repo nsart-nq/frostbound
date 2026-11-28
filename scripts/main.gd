@@ -43,6 +43,15 @@ func _shot_tour(spots: PackedStringArray) -> void:
 		var t := float(parts[2]) if parts.size() > 2 else 11.0
 		await _tour(PackedStringArray([parts[0] + ":" + (parts[1] if parts.size() > 1 else "x") + ":" + str(t)]), 0.1)
 		if parts.size() > 1 and parts[1] == "x": pass
+		for a2 in OS.get_cmdline_user_args():
+			if a2.begins_with("--ui="):
+				var which := a2.trim_prefix("--ui=")
+				for it in ["stick", "stone", "log", "rope", "cloth", "hide", "fiber", "berries", "raw_meat", "bandage", "note_ship", "map"]:
+					player.inventory[it] = 5 if it != "note_ship" and it != "map" else 1
+				match which:
+					"inventory": hud.open_inventory()
+					"book": hud.open_book()
+					"map": hud.open_map()
 		for i in 40: await get_tree().process_frame
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("/tmp/shots/%s%s.png" % ["v_" if RenderingServer.get_current_rendering_method() == "forward_plus" else "g_", spot.replace(":", "_")])
@@ -121,6 +130,7 @@ func _build_menu() -> void:
 	if menu: menu.queue_free()
 	Game.in_menu = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Music.play("menu", true, false)
 	menu = CanvasLayer.new(); menu.layer = 10
 	menu_root = Control.new(); menu_root.set_anchors_preset(Control.PRESET_FULL_RECT); menu_root.theme = UiKit.theme
 	menu.add_child(menu_root)
@@ -245,6 +255,7 @@ func _load_slot(slot: int) -> void:
 	_begin_play()
 
 func _begin_play() -> void:
+	if Music.current == "menu": Music.stop(2.0)
 	Game.in_menu = false
 	intro_running = false
 	if menu_cam: menu_cam.current = false
@@ -264,6 +275,7 @@ func back_to_menu() -> void:
 # --------------------------------------------------------------- intro
 func play_intro() -> void:
 	intro_running = true
+	Music.play("intro", false, false, 1.5)
 	Game.in_menu = true
 	var layer := CanvasLayer.new(); layer.layer = 15
 	var bg := ColorRect.new(); bg.color = Color.BLACK; bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -322,6 +334,7 @@ func play_intro() -> void:
 # --------------------------------------------------------------- ending
 func play_ending() -> void:
 	Game.in_menu = true
+	Music.play("ending", false, false, 2.0)
 	Game.flags["ended"] = true
 	Game.unlock("escape")
 	var hp := world.terrain.hangar_pos
@@ -367,6 +380,7 @@ func play_ending() -> void:
 
 # --------------------------------------------------------------- death
 func _on_died() -> void:
+	Music.stop(1.5)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var layer := CanvasLayer.new(); layer.layer = 15
 	var bg := ColorRect.new(); bg.color = Color(0.1, 0.0, 0.0, 0.0); bg.set_anchors_preset(Control.PRESET_FULL_RECT)

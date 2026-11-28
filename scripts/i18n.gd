@@ -71,6 +71,7 @@ const ITEMS_DE := {
 	"note_temple": ["Alte Schriftrolle", "Klicken zum Lesen."],
 	"keycard": ["Schlüsselkarte", ""],
 	"lantern": ["Laterne", "Helles, langlebiges Licht."],
+	"map": ["Inselkarte", "Eine alte Expeditionskarte. [M] öffnen. Erkundete Gebiete werden eingezeichnet."],
 }
 
 const ITEMS_EN := {
@@ -119,6 +120,7 @@ const ITEMS_EN := {
 	"note_temple": ["Old Scroll", "Click to read."],
 	"keycard": ["Keycard", ""],
 	"lantern": ["Lantern", "Bright, long-lasting light."],
+	"map": ["Island Map", "An old expedition map. Press [M]. Explored areas get drawn in."],
 }
 
 const DE := {
@@ -137,7 +139,7 @@ const DE := {
 	"intro_3": "Die Wellen werfen dich und das Wrack an eine Küste,\ndie auf keiner Karte steht.",
 	"intro_4": "Du hast eine Axt, ein Messer und einen Feuerstein.\nAlles andere musst du dir selbst bauen.",
 	"intro_goal": "Überlebe. Durchsuche das Schiffswrack, bau dir eine Unterkunft und finde einen Weg von der Insel.",
-	"intro_tip": "Tipp: [Tab] Rucksack & Crafting · [B] Baubuch · [E] Benutzen · [F] Schnell essen",
+	"intro_tip": "Tipp: [Tab] Rucksack & Crafting · [B] Baubuch · [M] Karte · [E] Benutzen · [F] Schnell essen",
 	"click_to_play": "Klicken zum Weiterspielen",
 	"day": "Tag",
 	"s_health": "Leben", "s_food": "Essen", "s_water": "Wasser", "s_warmth": "Wärme", "s_wet": "Nässe", "s_stamina": "Ausdauer",
@@ -189,6 +191,10 @@ const DE := {
 	"bpd_fish_trap": "Im flachen Wasser aufstellen.", "bpd_solar_lamp": "Licht in der Nacht. Braucht ein Solarpanel.",
 	"bpd_solar_heater": "Wärmt ohne Feuer.", "bpd_spike_wall": "Hält Kreaturen fern.", "bpd_alarm": "Klappert, wenn jemand kommt.",
 	"storage_help": "Klicke, um Gegenstände zu verschieben.", "box": "Kiste",
+	"book_close": "[B] schließen", "book_needs": "Benötigt:", "book_place": "BAUPLAN SETZEN",
+	"map_title": "Insel – Expeditionskarte", "map_hint2": "[M] oder Klick: schließen · Entdeckte Orte werden eingetragen", "map_hint": "[M] oder Klick: schließen · Unerkundetes bleibt leer",
+	"no_map": "Du hast keine Karte. Vielleicht liegt am Strand eine?", "map_found": "Eine Karte der Insel! Öffne sie mit [M].",
+	"m_camp": "Lager", "m_peak": "Gipfel",
 	"close_hint": "[Esc] oder Klick: schließen", "keypad_title": "STATION K-7 · ZUGANG", "code_hint": "Der Code aus der Notiz: %s",
 	"end_title": "Das alte Flugzeug", "end_text": "Der Tank ist voll, der Motor springt an. Durch das offene Hangartor siehst du den Himmel. Der nächste Flughafen, Port Halvard, liegt rund 300 km im Südosten.",
 	"end_escape": "Losfliegen und die Insel verlassen (Spielende)", "end_stay": "Hierbleiben und das Flugzeug auf der Insel benutzen",
@@ -236,7 +242,7 @@ const EN := {
 	"intro_3": "The waves throw you and the wreck onto a coast\nthat is on no map.",
 	"intro_4": "You have an axe, a knife and a flint.\nEverything else you'll have to build yourself.",
 	"intro_goal": "Survive. Search the shipwreck, build a shelter and find a way off the island.",
-	"intro_tip": "Tip: [Tab] Backpack & crafting · [B] Build book · [E] Use · [F] Quick eat",
+	"intro_tip": "Tip: [Tab] Backpack & crafting · [B] Build book · [M] Map · [E] Use · [F] Quick eat",
 	"click_to_play": "Click to continue",
 	"day": "Day",
 	"s_health": "Health", "s_food": "Food", "s_water": "Water", "s_warmth": "Warmth", "s_wet": "Wetness", "s_stamina": "Stamina",
@@ -288,6 +294,10 @@ const EN := {
 	"bpd_fish_trap": "Place in shallow water.", "bpd_solar_lamp": "Light at night. Needs a solar panel.",
 	"bpd_solar_heater": "Warmth without fire.", "bpd_spike_wall": "Keeps creatures away.", "bpd_alarm": "Rattles when someone comes.",
 	"storage_help": "Click to move items.", "box": "Box",
+	"book_close": "[B] close", "book_needs": "Needs:", "book_place": "PLACE BLUEPRINT",
+	"map_title": "Island – Expedition Map", "map_hint2": "[M] or click: close · discovered places get marked", "map_hint": "[M] or click: close · unexplored areas stay blank",
+	"no_map": "You have no map. Maybe one washed up on the beach?", "map_found": "A map of the island! Open it with [M].",
+	"m_camp": "Camp", "m_peak": "Summit",
 	"close_hint": "[Esc] or click: close", "keypad_title": "STATION K-7 · ACCESS", "code_hint": "The code from the note: %s",
 	"end_title": "The old plane", "end_text": "The tank is full, the engine coughs to life. Through the open hangar door you see the sky. The nearest airport, Port Halvard, is about 300 km to the south-east.",
 	"end_escape": "Take off and leave the island (ending)", "end_stay": "Stay and use the plane on the island",
