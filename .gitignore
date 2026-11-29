@@ -1,3 +1,6 @@
 .godot/
 build/
 *.tmp
+roblox/sourcemap.json
+roblox/tests/sim/out/
+roblox/tests/_*_build.luau

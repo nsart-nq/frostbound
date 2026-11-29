@@ -47,3 +47,7 @@ godot --headless --export-release "Windows" build/windows/Frostbound.exe
 godot --headless --export-release "macOS"   build/macos/Frostbound.zip
 godot --headless -- --smoke                 # automated gameplay smoke test
 ```
+
+## Roblox Edition
+
+Eine Roblox-Fassung mit derselben Insel, Geschichte und denselben Zielen liegt in `roblox/` (Datei `roblox/Frostbound.rbxlx`, Anleitung in `roblox/README_ROBLOX.md`).
