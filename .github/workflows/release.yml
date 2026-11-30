@@ -1,0 +1,85 @@
+# Builds Frostbound for Windows and macOS with Godot, runs the smoke test on the
+# exported game and publishes a GitHub release with the downloads.
+#
+# Start it on GitHub: Actions -> "Release" -> "Run workflow" (enter the version),
+# or push a tag like v0.2.0. Release notes come from .github/release-notes/<version>.md
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (z. B. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+      publish:
+        description: "Release veröffentlichen (aus = nur bauen und testen)"
+        type: boolean
+        default: true
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GODOT_VERSION: "4.6.2"
+      TAG: ${{ github.event.inputs.version || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot and export templates
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          unzip -q -j templates.tpz templates/windows_release_x86_64.exe templates/macos.zip templates/version.txt -d "$dest"
+          rm -f godot.zip templates.tpz
+          godot --version
+
+      - name: Import project
+        run: godot --headless --import
+
+      - name: Export Windows and macOS
+        run: |
+          mkdir -p build/windows build/macos dist
+          godot --headless --export-release "Windows" build/windows/Frostbound.exe
+          godot --headless --export-release "macOS" build/macos/Frostbound.zip
+          cp build/windows/Frostbound.exe "dist/Frostbound-${TAG}-Windows.exe"
+          cp build/macos/Frostbound.zip "dist/Frostbound-${TAG}-macOS.zip"
+          cp roblox/Frostbound.rbxlx "dist/Frostbound-Roblox-${TAG}.rbxlx"
+          ls -la dist
+
+      - name: Smoke test the exported game
+        run: |
+          godot --headless --main-pack build/windows/Frostbound.exe -- --smoke 2>&1 | tee smoke.log
+          grep -q "^PASS" smoke.log
+          if grep -q "^FAIL" smoke.log; then echo "Smoke test failed"; exit 1; fi
+
+      - name: Keep the builds as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Frostbound-${{ env.TAG }}
+          path: dist/
+          retention-days: 14
+
+      - name: Publish release
+        if: github.event_name == 'push' || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=".github/release-notes/${TAG}.md"
+          if [ ! -f "$notes" ]; then echo "Frostbound ${TAG}" > /tmp/notes.md; notes=/tmp/notes.md; fi
+          gh release create "$TAG" dist/* \
+            --title "Frostbound ${TAG}" \
+            --notes-file "$notes" \
+            --prerelease \
+            --target "$GITHUB_SHA"
