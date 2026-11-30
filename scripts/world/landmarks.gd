@@ -736,6 +736,11 @@ func open_container(c: Interactable) -> Dictionary:
 	c.set_meta("kind", "container_empty")
 	return c.data.loot
 
+## another player opened this container
+func mark_opened(id: String) -> void:
+	opened[id] = true
+	if containers.has(id): containers[id].set_meta("kind", "container_empty")
+
 func serialize() -> Dictionary:
 	return {"opened": opened.keys(), "panels": panels_taken.keys()}
 

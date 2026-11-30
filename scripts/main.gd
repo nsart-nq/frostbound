@@ -14,6 +14,7 @@ var _menu_t := 0.0
 var intro_running := false
 
 func _ready() -> void:
+	Net.main = self
 	UiKit.init()
 	Game.apply_quality()
 	_show_loading()
@@ -26,6 +27,7 @@ func _ready() -> void:
 		await _smoke_test()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="): await _shot_tour(a.trim_prefix("--shots=").split(","))
+		if a.begins_with("--mp-test="): await _mp_test(a.trim_prefix("--mp-test="))
 
 func _shot_tour(spots: PackedStringArray) -> void:
 	menu.queue_free(); menu = null
@@ -38,6 +40,11 @@ func _shot_tour(spots: PackedStringArray) -> void:
 			player.inventory[it] = 5
 			player.equip(it)
 	await get_tree().create_timer(1.0).timeout
+	var fake: RemoteAvatar = null
+	if "--fake-avatar" in OS.get_cmdline_user_args():
+		fake = RemoteAvatar.new()
+		fake.setup(2, "Bruder", Net.COLORS[1])
+		world.add_child(fake)
 	for spot in spots:
 		var parts := spot.split(":")
 		var t := float(parts[2]) if parts.size() > 2 else 11.0
@@ -52,6 +59,11 @@ func _shot_tour(spots: PackedStringArray) -> void:
 					"inventory": hud.open_inventory()
 					"book": hud.open_book()
 					"map": hud.open_map()
+		if fake:
+			var fwd := -player.cam.global_transform.basis.z; fwd.y = 0.0; fwd = fwd.normalized()
+			var fp := player.global_position + fwd * 4.0
+			fp.y = world.ground_height(fp)
+			fake.net_update(PackedFloat32Array([fp.x, fp.y, fp.z, player.yaw + PI + 0.5, 0, 0, 0, 0, 0]), "axe")
 		for i in 40: await get_tree().process_frame
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("/tmp/shots/%s%s.png" % ["v_" if RenderingServer.get_current_rendering_method() == "forward_plus" else "g_", spot.replace(":", "_")])
@@ -158,7 +170,7 @@ func _build_menu() -> void:
 	vb.add_child(UiKit.button(L.t("achievements"), func(): _menu_sub("ach"), 320))
 	if not OS.has_feature("web"):
 		vb.add_child(UiKit.button(L.t("quit"), func(): get_tree().quit(), 320))
-	var ver := UiKit.label("v0.1  ·  " + L.t("early_build"), 14, UiKit.DIM)
+	var ver := UiKit.label("v%s  ·  %s" % [ProjectSettings.get_setting("application/config/version", "0.2.0"), L.t("early_build")], 14, UiKit.DIM)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); ver.offset_left = 90; ver.offset_top = -40
 	menu_root.add_child(ver)
 	add_child(menu)
@@ -188,17 +200,95 @@ func _menu_sub(which: String) -> void:
 	if which == "settings": SettingsUi.build(vb, close)
 	else: AchievementsUi.build(vb, close)
 
+# --------------------------------------------------------------- multiplayer menu
+var _mp_status_lbl: Label = null
+
 func _mp_info() -> void:
 	var vb := _clear_menu_panel()
 	vb.add_child(UiKit.head(L.t("multiplayer"), 32))
-	var l := UiKit.label(L.t("mp_soon"), 17, UiKit.TEXT)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(580, 0)
-	vb.add_child(l)
+	if OS.has_feature("web"):
+		var l := UiKit.label(L.t("mp_web_only"), 17, UiKit.TEXT)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(580, 0)
+		vb.add_child(l)
+		vb.add_child(UiKit.button(L.t("back"), func(): _build_menu(), 300))
+		return
+	vb.add_child(UiKit.label(L.t("mp_name"), 16, UiKit.DIM))
+	var name_edit := LineEdit.new()
+	name_edit.text = Net.player_name; name_edit.max_length = 20
+	name_edit.custom_minimum_size = Vector2(580, 42)
+	name_edit.text_changed.connect(func(t: String): Net.player_name = t.strip_edges(); Net.save_cfg())
+	vb.add_child(name_edit)
+	vb.add_child(UiKit.button(L.t("mp_host_new"), func(): _slot_picker(true, true), 580))
+	vb.add_child(UiKit.button(L.t("mp_host_load"), func(): _slot_picker(false, true), 580))
+	vb.add_child(UiKit.label(L.t("mp_join_ip"), 16, UiKit.DIM))
+	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 10)
+	var ip_edit := LineEdit.new()
+	ip_edit.text = Net.last_ip; ip_edit.custom_minimum_size = Vector2(370, 42)
+	ip_edit.text_submitted.connect(func(t: String): _mp_join(t))
+	hb.add_child(ip_edit)
+	hb.add_child(UiKit.button(L.t("mp_join"), func(): _mp_join(ip_edit.text), 200))
+	vb.add_child(hb)
+	_mp_status_lbl = UiKit.label("", 16, UiKit.ACCENT)
+	vb.add_child(_mp_status_lbl)
+	var help := UiKit.label(L.t("mp_help"), 14, UiKit.DIM)
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; help.custom_minimum_size = Vector2(580, 0)
+	vb.add_child(help)
 	vb.add_child(UiKit.button(L.t("back"), func(): _build_menu(), 300))
 
-func _slot_picker(new_game: bool) -> void:
+func _mp_join(text: String) -> void:
+	var t := text.strip_edges()
+	if t == "": return
+	var ip := t
+	var port := Net.PORT
+	if t.count(":") == 1:
+		ip = t.get_slice(":", 0); port = int(t.get_slice(":", 1))
+	if Net.join(ip, port) != OK:
+		mp_status(L.t("mp_failed"))
+		return
+	mp_status(L.t("mp_connecting") % t)
+
+func mp_status(text: String) -> void:
+	if is_instance_valid(_mp_status_lbl): _mp_status_lbl.text = text
+	else: Game.toast(text, "warn")
+
+func mp_lost() -> void:
+	if not Game.in_menu: back_to_menu()
+	Game.toast(L.t("mp_lost"), "warn")
+
+## a guest received the host's world
+func join_world(snap: Dictionary, guest: Dictionary) -> void:
+	if menu: menu.queue_free(); menu = null
+	Game.slot = 0
+	var seed_v := int(snap.get("seed", Game.world_seed))
+	if _world_dirty or seed_v != Game.world_seed:
+		_show_loading()
+		await _start_world(seed_v)
+		loading.queue_free()
+	_world_dirty = true
+	Game.bunker_code = str(snap.get("code", "0000"))
+	Game.day = int(snap.get("day", 1))
+	Game.time_of_day = float(snap.get("time", 8.0))
+	Game.flags = (snap.get("flags", {}) as Dictionary).duplicate(true)
+	Game.flags.erase("map_taken")    # everyone finds their own map on the beach
+	var wd: Dictionary = (snap.get("world", {}) as Dictionary).duplicate(true)
+	wd["underground"] = false
+	world.restore(wd)
+	if guest.is_empty():
+		player.restore({"pos": [0, 0, 0], "inv": {"axe": 1, "knife": 1, "flint": 1}, "equipped": "axe"})
+		var b := world.terrain.ship_beach
+		player.global_position = b + Vector3(randf_range(-4.0, 4.0), 1.0, -6.0 + randf_range(-2.0, 2.0))
+		player.yaw = PI * 0.9
+	else:
+		player.restore(guest)
+		if guest.get("underground", false):
+			world.underground = true; Game.player_indoors = true; world._set_underground(true)
+	_begin_play()
+
+func _slot_picker(new_game: bool, host := false) -> void:
 	var vb := _clear_menu_panel()
-	vb.add_child(UiKit.head(L.t("new_game") if new_game else L.t("load_game"), 32))
+	var title := L.t("new_game") if new_game else L.t("load_game")
+	if host: title = L.t("mp_host_new") if new_game else L.t("mp_host_load")
+	vb.add_child(UiKit.head(title, 32))
 	for s in [1, 2, 3]:
 		var inf := Game.save_info(s)
 		var txt := "%s %d  —  " % [L.t("slot"), s]
@@ -206,6 +296,9 @@ func _slot_picker(new_game: bool) -> void:
 		else: txt += "%s %d · %s%s" % [L.t("day"), int(inf.get("day", 1)), str(inf.get("saved", "")).replace("T", " "), ("  ★" if inf.get("ended", false) else "")]
 		var ss: int = s
 		var b := UiKit.button(txt, func():
+			if host and Net.host() != OK:
+				Game.toast(L.t("mp_port_busy"), "warn")
+				return
 			if new_game: _new_game(ss)
 			else: _load_slot(ss), 580)
 		if not new_game and inf.is_empty(): b.disabled = true
@@ -216,6 +309,7 @@ func _slot_picker(new_game: bool) -> void:
 
 func _new_game(slot: int) -> void:
 	Game.slot = slot
+	Net.guests = {}
 	Game.delete_save(slot)
 	Game.flags = {}
 	Game.day = 1
@@ -250,6 +344,7 @@ func _load_slot(slot: int) -> void:
 	Game.day = int(data.get("day", 1))
 	Game.time_of_day = float(data.get("time", 8.0))
 	Game.flags = data.get("flags", {})
+	Net.guests = data.get("guests", {})
 	world.restore(data.get("world", {}))
 	player.restore(data.get("player", {}))
 	_begin_play()
@@ -263,8 +358,12 @@ func _begin_play() -> void:
 	world.sky.cam = player.cam
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hud.refresh_hotbar()
+	if Net.is_host:
+		var ips: Array = Net.local_ips()
+		Game.toast(L.t("mp_hosting") % (", ".join(ips) if not ips.is_empty() else "?"), "story")
 
 func back_to_menu() -> void:
+	Net.leave()
 	Game.in_menu = true
 	Game.paused = false
 	if world.flying and world.aircraft: world.aircraft.leave()
@@ -392,7 +491,7 @@ func _on_died() -> void:
 	vb.add_theme_constant_override("separation", 14)
 	bg.add_child(vb)
 	var h := UiKit.head(L.t("you_died"), 54, Color(0.95, 0.4, 0.35)); h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(h)
-	if Game.has_save(Game.slot):
+	if Game.has_save(Game.slot) and not Net.active:
 		vb.add_child(UiKit.button(L.t("load_last"), func(): layer.queue_free(); _load_slot(Game.slot), 520))
 	vb.add_child(UiKit.button(L.t("wake_beach"), func():
 		layer.queue_free()
@@ -579,3 +678,98 @@ func _smoke_test() -> void:
 	_check(world.creatures.size() > 0, "wildlife spawned (%d)" % world.creatures.size())
 	print("SMOKE DONE")
 	get_tree().quit()
+
+# --------------------------------------------------------------- automated multiplayer test (two processes)
+func _wait_for(cond: Callable, timeout: float) -> bool:
+	var t := 0.0
+	while not cond.call() and t < timeout:
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+	return cond.call()
+
+func _mp_test(role: String) -> void:
+	var port := 24699
+	if role == "host":
+		Net.player_name = "Host"
+		_check(Net.host(port) == OK, "mp host: server started")
+		await _new_game(3)
+		await get_tree().create_timer(0.5).timeout
+		_begin_play()
+		print("MP HOST READY")
+		_check(await _wait_for(func(): return Net.names.size() >= 2, 120.0), "mp host: guest joined")
+		var xf := Transform3D(Basis(), player.global_position + Vector3(4, 0, 0))
+		xf.origin.y = world.ground_height(xf.origin)
+		world.place_blueprint("campfire", xf)
+		_check(await _wait_for(func(): return Net.avatars.size() >= 1 and Net.avatars.values()[0].has_data, 30.0), "mp host: guest figure visible")
+		var av: RemoteAvatar = Net.avatars.values()[0]
+		var deer := Creature.new()
+		deer.setup("deer", av.global_position + Vector3(6, 0.5, 0))
+		deer.net_id = Net.next_cid()
+		world.add_child(deer); world.creatures.append(deer)
+		_check(await _wait_for(func(): return deer.hp < Creature.SPECIES.deer.hp, 40.0), "mp host: guest hit the host's deer")
+		_check(await _wait_for(func(): return world.forest.removed.size() > 0, 40.0), "mp host: tree felled by guest is gone")
+		_check(await _wait_for(func(): return world.forest.taken.size() > 0, 40.0), "mp host: pickup taken by guest is gone")
+		_check(await _wait_for(func():
+			for u in world.structures.keys():
+				if u >= 1000000: return true
+			return false, 40.0), "mp host: guest's blueprint arrived")
+		_check(await _wait_for(func(): return Net.names.size() < 2, 60.0), "mp host: guest left")
+		_check(Net.guests.has("Gast"), "mp host: guest progress kept for the save")
+		print("MP HOST DONE")
+		get_tree().quit()
+	else:
+		Net.player_name = "Gast"
+		var ok := false
+		for attempt in 40:
+			Net.join("127.0.0.1", port)
+			if await _wait_for(func(): return Net.world_ready or not Net.active, 6.0) and Net.world_ready:
+				ok = true
+				break
+			Net.leave()
+			await get_tree().create_timer(1.0).timeout
+		_check(ok, "mp guest: joined the host's world")
+		if not ok: get_tree().quit(); return
+		_check(await _wait_for(func():
+			for st in world.structures.values():
+				if st.bp == "campfire" and st.uid < 1000000: return true
+			return false, 30.0), "mp guest: host's blueprint arrived")
+		_check(await _wait_for(func(): return Net._puppets.size() > 0, 30.0), "mp guest: animals from the host visible")
+		var deer: Creature = null
+		var best := 1e9
+		for c in Net._puppets.values():
+			var d: float = c.global_position.distance_to(player.global_position)
+			if d < best: best = d; deer = c
+		deer.hurt(15.0, player.global_position)
+		# fell the nearest tree
+		var tid := -1
+		var bd := 1e9
+		for i in world.forest.trees.size():
+			var tr: Dictionary = world.forest.trees[i]
+			if not tr.t in [Forest.T_SPRUCE, Forest.T_BIRCH]: continue
+			var d2: float = (tr.p as Vector3).distance_to(player.global_position)
+			if d2 < bd: bd = d2; tid = i
+		var dummy := Node3D.new(); dummy.set_meta("kind", "tree"); dummy.set_meta("tree_id", tid)
+		world.melee(dummy, world.forest.trees[tid].p, 9999.0, "axe", player)
+		dummy.free()
+		_check(world.forest.removed.has(tid), "mp guest: tree felled locally")
+		# pick something up
+		await get_tree().create_timer(0.5).timeout
+		var picked := false
+		for pid in world.forest.pickup_nodes.keys():
+			var pk: Pickup = world.forest.pickup_nodes[pid]
+			if is_instance_valid(pk):
+				world.interact(pk, player); picked = true
+				break
+		_check(picked, "mp guest: picked something up")
+		var xf2 := Transform3D(Basis(), player.global_position + Vector3(-3, 0, 0))
+		xf2.origin.y = world.ground_height(xf2.origin)
+		var s := world.place_blueprint("chair", xf2)
+		_check(s.uid >= 1000000, "mp guest: own building id range")
+		_check(Game.day == 1 and Game.weather_locked, "mp guest: clock and weather follow the host")
+		await get_tree().create_timer(3.0).timeout
+		Net.send_guest_save()
+		await get_tree().create_timer(1.0).timeout
+		print("MP GUEST DONE")
+		Net.leave()
+		await get_tree().create_timer(0.5).timeout
+		get_tree().quit()

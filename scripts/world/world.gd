@@ -190,15 +190,20 @@ func interact(o: Object, p: Player, mode: String = "") -> void:
 	match k:
 		"pickup":
 			var pk := o as Pickup
-			if p.add_item(pk.item, pk.count) > 0: pk.take()
+			if p.add_item(pk.item, pk.count) > 0:
+				if pk.item != "map":
+					Net.send("take", [int(pk.get_meta("pickup_id", -1)), str(pk.get_meta("drop_id", "")), pk.item, pk.global_position])
+				pk.take()
 		"berry_bush":
 			var id: int = (o as Node).get_meta("tree_id")
 			if forest.harvest_bush(id):
+				Net.send("bush", [id])
 				p.add_item("berries", randi_range(2, 4))
 				if randf() < 0.3: p.add_item("seeds", 1)
 			else: Game.toast(L.t("bush_empty"), "warn")
 		"container":
 			var loot := landmarks.open_container(o as Interactable)
+			Net.send("container", [(o as Interactable).data.id])
 			Sfx.play("door", -10.0, 2.0)
 			for it in loot.keys(): p.add_item(it, loot[it])
 			if loot.has("note_plane"): Game.toast(L.t("found_note"), "story")
@@ -263,6 +268,7 @@ func interact(o: Object, p: Player, mode: String = "") -> void:
 			if p.has("knife") or p.has("axe"):
 				var pn := o as Interactable
 				landmarks.panels_taken[pn.data.id] = true
+				Net.send("panel", [pn.data.id])
 				p.add_item("solar_panel", 1)
 				if pn.data.id == "panel_0": p.add_item("wire", 2)
 				pn.queue_free()
@@ -287,6 +293,8 @@ func interact(o: Object, p: Player, mode: String = "") -> void:
 			if is_instance_valid(Game.hud): Game.hud.open_ending_choice()
 		"solar_lamp", "solar_heater", "chair", "log_wall", "log_floor", "log_cabin", "lean_to", "spike_wall", "alarm", "log_stairs":
 			pass
+	# buildings changed by this interaction (fire, materials, water, drying...) -> everyone
+	if o is Structure: Net.sync_structure(o as Structure)
 	var _m = mode
 
 func _covered(pos: Vector3) -> bool:
@@ -302,6 +310,7 @@ func melee(o: Object, pos: Vector3, dmg: float, tool: String, p: Player) -> void
 		Sfx.play_at("chop", pos, 0.0)
 		_chips(pos, Color(0.7, 0.55, 0.35))
 		if tool == "axe":
+			Net.send("tree", [id, dmg, p.global_position])
 			forest.damage_tree(id, dmg, p.global_position)
 		elif tool == "knife" and randf() < 0.3:
 			forest.spawn_drop("stick", 1, pos + (p.global_position - pos).normalized() * 0.6 - Vector3(0, pos.y - ground_height(pos), 0))
@@ -318,6 +327,7 @@ func melee(o: Object, pos: Vector3, dmg: float, tool: String, p: Player) -> void
 		s.state["hp"] = float(s.state.get("hp", 100.0)) - dmg
 		Sfx.play_at("chop", pos)
 		if float(s.state.hp) <= 0.0: dismantle(s, p)
+		else: Net.sync_structure(s)
 
 func dismantle(s: Structure, p: Player) -> void:
 	var cost: Dictionary = Items.BLUEPRINTS[s.bp].cost
@@ -325,6 +335,7 @@ func dismantle(s: Structure, p: Player) -> void:
 		var n := int(ceil(cost[k] * 0.5))
 		if n > 0: forest.spawn_drop(k, n, s.global_position + Vector3(randf_range(-1, 1), 0.3, randf_range(-1, 1)))
 	structures.erase(s.uid)
+	Net.send("struct_del", [s.uid])
 	s.queue_free()
 	var _p = p
 
@@ -365,10 +376,13 @@ func _chips(pos: Vector3, col: Color) -> void:
 # ------------------------------------------------------------------ building
 func place_blueprint(id: String, xf: Transform3D) -> Structure:
 	var s := Structure.new()
-	s.setup(id, xf, next_uid)
+	var u := next_uid
+	if Net.is_client(): u = Net.new_uid()   # guests use their own id range
+	else: next_uid += 1
+	s.setup(id, xf, u)
 	add_child(s)
-	structures[next_uid] = s
-	next_uid += 1
+	structures[u] = s
+	Net.send("struct_new", [s.serialize()])
 	return s
 
 func snap_structure(id: String, pos: Vector3, yaw: float) -> Array:
@@ -414,13 +428,17 @@ func sleep_until_morning(p: Player, where: String) -> void:
 		hours = fmod(target - Game.time_of_day + 24.0, 24.0)
 	else:
 		hours = 3.0
-	Game.advance_time(hours * 3600.0 / Game.time_scale_factor() / 60.0 * 60.0 / 60.0)
+	if Net.is_client(): Net.request_sleep(hours)
+	skip_hours(hours)
 	p.food = maxf(p.food - hours * 1.5, 5.0)
 	p.water = maxf(p.water - hours * 2.0, 5.0)
 	p.health = minf(p.health + hours * 4.0, 100.0)
 	p.stamina = 100.0
 	if where == "sleeping_bag": p.warmth = maxf(p.warmth, 55.0)
 	Game.save_game(where)
+
+func skip_hours(hours: float) -> void:
+	Game.advance_time(hours * 60.0 / Game.time_scale_factor())
 
 # ------------------------------------------------------------------ cave & bunker
 func enter_cave(p: Player) -> void:
@@ -454,6 +472,7 @@ func _set_underground(v: bool) -> void:
 func try_code(code: String) -> bool:
 	if code == Game.bunker_code:
 		Game.flags["bunker_open"] = true
+		Net.send("bunker")
 		open_bunker_door(true)
 		Game.unlock("bunker")
 		Sfx.play("unlock")
@@ -475,6 +494,7 @@ func open_bunker_door(animated: bool) -> void:
 func open_hangar() -> void:
 	if Game.flags.get("hangar_open", false): return
 	Game.flags["hangar_open"] = true
+	Net.send("hangar")
 	Sfx.play_at("door", landmarks.hangar_door.global_position, 8.0, 0.4)
 	var tw := create_tween()
 	tw.tween_property(landmarks.hangar_door, "position:y", landmarks.hangar_door.position.y + 14.0, 6.0)
@@ -611,12 +631,20 @@ func _discoveries() -> void:
 		Game.flags["found_cave"] = true; Game.toast(L.t("disc_cave"), "story")
 
 func _manage_wildlife() -> void:
-	var pp: Vector3 = Game.player.global_position
-	# cull
+	if Net.is_client():
+		for c in creatures.duplicate():
+			if not is_instance_valid(c): creatures.erase(c)
+		return
+	var everyone: Array = Net.player_positions()
+	if everyone.is_empty(): everyone = [Game.player.global_position]
+	var pp: Vector3 = everyone[randi() % everyone.size()]
+	# cull (only when far from every player)
 	for c in creatures.duplicate():
 		if not is_instance_valid(c):
 			creatures.erase(c); continue
-		var far = c.global_position.distance_to(pp) > 280.0 and c.species != "creature"
+		var nearest := 1e9
+		for q in everyone: nearest = minf(nearest, c.global_position.distance_to(q))
+		var far = nearest > 280.0 and c.species != "creature"
 		if far or (c.state == "dead" and c.dead_time > 300.0):
 			creatures.erase(c); c.queue_free()
 	if underground: return
@@ -633,6 +661,7 @@ func _manage_wildlife() -> void:
 				var c := Creature.new()
 				c.setup(sp, pos + Vector3(randf_range(-3, 3), 0.5, randf_range(-3, 3)))
 				if sp == "wolf": c.pack_id = _pack
+				c.net_id = Net.next_cid()
 				add_child(c); creatures.append(c)
 	# temple creatures stay in their camp
 	var camp_n := int(counts.get("creature", 0))
@@ -642,6 +671,7 @@ func _manage_wildlife() -> void:
 		var cr := Creature.new()
 		cr.setup("creature", sp2 + Vector3(0, 0.5, 0), terrain.camp_pos)
 		cr.home_radius = 45.0 if not Game.is_night() else 180.0
+		cr.net_id = Net.next_cid()
 		add_child(cr); creatures.append(cr)
 	# at night some creatures roam out towards the player
 	if Game.is_night() and Game.day >= 2:
@@ -674,18 +704,7 @@ func restore(d: Dictionary) -> void:
 	forest.restore(d.get("forest", {}))
 	landmarks.restore(d.get("landmarks", {}))
 	for sd in d.get("structures", []):
-		var s := Structure.new()
-		var o: Array = sd.o
-		s.bp = sd.bp; s.uid = int(sd.uid)
-		s.remaining = {}
-		for k in sd.rem.keys(): s.remaining[k] = int(sd.rem[k])
-		s.built = sd.built
-		s.state = sd.state
-		add_child(s)
-		s.global_transform = Transform3D(Basis(Vector3.UP, sd.r), Vector3(o[0], o[1], o[2]))
-		s.set_meta("kind", "blueprint" if not s.built else s.bp)
-		if not s.built: s.set_meta("blueprint", true)
-		structures[s.uid] = s
+		_make_structure(sd)
 	next_uid = int(d.get("next_uid", next_uid))
 	if d.has("explored"):
 		explored = Marshalls.base64_to_raw(d.explored)
@@ -697,3 +716,53 @@ func restore(d: Dictionary) -> void:
 		landmarks.outside_hangar_door.position.y += 12.0
 	if d.get("underground", false):
 		underground = true; Game.player_indoors = true; _set_underground(true)
+
+# ------------------------------------------------------------------ multiplayer helpers
+func _make_structure(sd: Dictionary) -> Structure:
+	var s := Structure.new()
+	var o: Array = sd.o
+	s.bp = sd.bp; s.uid = int(sd.uid)
+	s.remaining = {}
+	for k in sd.rem.keys(): s.remaining[k] = int(sd.rem[k])
+	s.built = sd.built
+	s.state = sd.state
+	add_child(s)
+	s.global_transform = Transform3D(Basis(Vector3.UP, sd.r), Vector3(o[0], o[1], o[2]))
+	s.set_meta("kind", "blueprint" if not s.built else s.bp)
+	if not s.built: s.set_meta("blueprint", true)
+	structures[s.uid] = s
+	return s
+
+func net_new_structure(sd: Dictionary) -> void:
+	if structures.has(int(sd.uid)): return
+	_make_structure(sd)
+
+func net_sync_structure(uid: int, rem: Dictionary, built: bool, st: Dictionary) -> void:
+	var s: Structure = structures.get(uid)
+	if s == null or not is_instance_valid(s): return
+	s.apply_net(rem, built, st)
+
+func net_delete_structure(uid: int) -> void:
+	var s: Structure = structures.get(uid)
+	structures.erase(uid)
+	if s and is_instance_valid(s): s.queue_free()
+
+## another player took a pickup: remove our copy of it
+func net_take(pickup_id: int, drop_id: String, item: String, pos: Vector3) -> void:
+	if pickup_id >= 0:
+		forest.taken[pickup_id] = true
+		if forest.pickup_nodes.has(pickup_id):
+			forest.pickup_nodes[pickup_id].queue_free()
+			forest.pickup_nodes.erase(pickup_id)
+		return
+	if drop_id != "" and forest.drops.has(drop_id):
+		var dn: Pickup = forest.drops[drop_id]
+		forest.drops.erase(drop_id)
+		if is_instance_valid(dn): dn.take()
+		return
+	# landmark items without an id: the same item lying at the same spot
+	for n in get_tree().get_nodes_in_group("pickups"):
+		var pk := n as Pickup
+		if pk and pk.item == item and pk.global_position.distance_to(pos) < 1.0:
+			pk.take()
+			return

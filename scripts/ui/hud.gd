@@ -370,6 +370,7 @@ func _store_put(id: String) -> void:
 	var n: int = player.inventory.get(id, 0)
 	player.remove_item(id, n)
 	_store.state.items[id] = int(_store.state.items.get(id, 0)) + n
+	Net.sync_structure(_store)
 	_fill_storage()
 
 func _store_take(id: String) -> void:
@@ -377,6 +378,7 @@ func _store_take(id: String) -> void:
 	var got := player.add_item(id, n, true)
 	_store.state.items[id] = n - got
 	if _store.state.items[id] <= 0: _store.state.items.erase(id)
+	Net.sync_structure(_store)
 	_fill_storage()
 
 # ---- notes
@@ -452,7 +454,7 @@ func open_ending_choice() -> void:
 # ---- pause
 func open_pause() -> void:
 	var bg := _dim_bg()
-	var pc := UiKit.center_panel(bg, 420, 470)
+	var pc := UiKit.center_panel(bg, 420, 560 if Net.active else 470)
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 12); pc.add_child(vb)
 	vb.add_child(UiKit.head(L.t("paused"), 36))
 	vb.add_child(UiKit.button(L.t("resume"), close_screen, 380))
@@ -462,9 +464,17 @@ func open_pause() -> void:
 	var hint := UiKit.label(L.t("save_hint"), 15, UiKit.DIM)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hint.custom_minimum_size = Vector2(380, 0)
 	vb.add_child(hint)
+	if Net.active:
+		# the world keeps running for the others
+		var who := UiKit.label("%s: %s" % [L.t("mp_players"), ", ".join(Net.names.values())], 15, UiKit.ICE)
+		who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; who.custom_minimum_size = Vector2(380, 0)
+		vb.add_child(who)
+		if Net.is_host:
+			var ips: Array = Net.local_ips()
+			vb.add_child(UiKit.label(L.t("mp_your_ip") % (", ".join(ips) if not ips.is_empty() else "?"), 15, UiKit.ACCENT))
 	vb.add_child(UiKit.button(L.t("main_menu"), func(): close_screen(); get_parent().back_to_menu(), 380))
 	_open("pause", bg)
-	Game.paused = true
+	Game.paused = not Net.active
 
 func open_settings(back: Callable = Callable()) -> void:
 	var bg := _dim_bg()
@@ -474,7 +484,7 @@ func open_settings(back: Callable = Callable()) -> void:
 		if back.is_valid(): close_screen(); back.call()
 		else: open_pause())
 	_open("settings", bg)
-	Game.paused = true
+	Game.paused = not Net.active
 
 func open_achievements() -> void:
 	var bg := _dim_bg()

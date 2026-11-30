@@ -21,6 +21,7 @@ var trees: Array = []          # each: {p, t, s, r, v, alive, hp, chunk, idx}
 var removed := {}              # tree id -> true (saved)
 var harvested := {}            # bush id -> game day harvested
 var pickups: Array = []        # {id, item, n, p}
+var drops := {}                # drop id -> Pickup (dropped logs, sticks, stones)
 var taken := {}                # pickup id -> true
 var chunk_items := {}          # chunk key -> Array of tree ids
 var mm_nodes := {}             # "chunk|type|lod" -> MultiMeshInstance3D
@@ -315,6 +316,7 @@ func damage_tree(id: int, dmg: float, from: Vector3) -> bool:
 		for i in 2: spawn_drop("log", 1, tr.p + Vector3(randf_range(-1.5, 1.5), 0.3, randf_range(-0.5, 0.5)))
 		return true
 	var fall := FallingTree.new()
+	fall.tree_id = id
 	get_parent().add_child(fall)
 	fall.setup(meshes["%d|0|%d" % [tr.t, tr.v]], tr, from, self)
 	Game.flags["trees_cut"] = int(Game.flags.get("trees_cut", 0)) + 1
@@ -332,8 +334,20 @@ func remove_tree(id: int) -> void:
 		bodies[id].queue_free()
 		bodies.erase(id)
 
-func spawn_drop(item: String, n: int, p: Vector3) -> void:
-	var node := Pickup.create(item, n, p, randf() * TAU)
+## Dropped items get an id so other players can remove them when someone picks
+## them up. The player who caused the drop announces it to everyone.
+func spawn_drop(item: String, n: int, p: Vector3, did: String = "") -> void:
+	if did == "":
+		if Net.applying: return
+		did = Net.new_drop_id()
+		Net.send("drop", [item, n, p, did])
+	if drops.has(did): return
+	add_drop_node(Pickup.create(item, n, p, randf() * TAU), did)
+
+func add_drop_node(node: Pickup, did: String) -> void:
+	node.set_meta("drop_id", did)
+	drops[did] = node
+	node.taken.connect(func(): drops.erase(did))
 	add_child(node)
 
 func tree_type(id: int) -> int:

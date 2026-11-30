@@ -30,6 +30,12 @@ var looted := false
 var dead_time := 0.0
 var spec: Dictionary
 var pack_id := -1
+# multiplayer: the host simulates animals, clients show "puppets"
+var net_id := 0
+var puppet := false
+var _net_pos := Vector3.ZERO
+var _net_yaw := 0.0
+var _hit_by_me := false
 var _sound_cd := 0.0
 
 func setup(sp: String, pos: Vector3, home_pos: Vector3 = Vector3.INF) -> void:
@@ -144,6 +150,9 @@ func is_hostile() -> bool:
 	return species in ["wolf", "bear", "creature"] and state != "dead"
 
 func _physics_process(delta: float) -> void:
+	if puppet:
+		_puppet_step(delta)
+		return
 	if Game.in_menu or Game.paused: return
 	_t += delta
 	if state == "dead":
@@ -154,7 +163,7 @@ func _physics_process(delta: float) -> void:
 	_attack_cd -= delta
 	_sound_cd -= delta
 	_think -= delta
-	var player: Player = Game.player
+	var player = Net.nearest_target(global_position)
 	if _think <= 0.0:
 		_think = randf_range(0.25, 0.5)
 		_decide(player)
@@ -210,7 +219,7 @@ func _animate(delta: float, spd: float) -> void:
 	else:
 		visual.position.y = absf(sin(_anim)) * 0.03 * clampf(spd / 3.0, 0.0, 1.0)
 
-func _decide(player: Player) -> void:
+func _decide(player) -> void:
 	if player == null or player.dead:
 		_wander(); return
 	var d := global_position.distance_to(player.global_position)
@@ -231,7 +240,7 @@ func _decide(player: Player) -> void:
 					_call()
 					return
 				state = "flee"
-				var away := (global_position - player.global_position); away.y = 0
+				var away: Vector3 = (global_position - player.global_position); away.y = 0
 				target_pos = global_position + away.normalized() * 30.0
 				alerted = d < sense * 1.6
 			else:
@@ -287,11 +296,21 @@ func _wander() -> void:
 		target_pos = home + Vector3(cos(a) * 10.0, 0, sin(a) * 10.0)
 
 func _process(_d: float) -> void:
+	if puppet: return
 	if state == "idle" and randf() < 0.004: state = ""
 	if state == "": _wander()
 
 func hurt(dmg: float, from: Vector3) -> void:
 	if state == "dead": return
+	if puppet:
+		# the host decides; play the hit feedback right away
+		_hit_by_me = true
+		Net.hurt_creature(net_id, dmg, from)
+		Sfx.play_at("animal_hurt" if species != "creature" else "creature", global_position, 0.0, randf_range(0.9, 1.1) if species != "rabbit" else 1.6)
+		var tw0 := create_tween()
+		tw0.tween_property(visual, "scale", Vector3(1.08, 0.92, 1.08), 0.05)
+		tw0.tween_property(visual, "scale", Vector3.ONE, 0.12)
+		return
 	hp -= dmg
 	alerted = true
 	Sfx.play_at("animal_hurt" if species != "creature" else "creature", global_position, 0.0, randf_range(0.9, 1.1) if species != "rabbit" else 1.6)
@@ -313,6 +332,7 @@ func die() -> void:
 	set_meta("kind", "corpse")
 	collision_layer = 2
 	Sfx.play_at("animal_die", global_position, -2.0, 0.8 if species in ["bear", "deer"] else 1.1)
+	if puppet and not _hit_by_me: return
 	if species in ["deer", "rabbit", "wolf", "bear"]:
 		Game.flags["kills"] = int(Game.flags.get("kills", 0)) + 1
 		Game.unlock("hunter")
@@ -322,9 +342,33 @@ func die() -> void:
 func loot() -> Dictionary:
 	if looted: return {}
 	looted = true
+	Net.send("corpse", [net_id])
 	var l: Dictionary = spec.loot.duplicate()
 	var tw := create_tween()
 	tw.tween_interval(1.0)
 	tw.tween_property(visual, "scale", Vector3.ZERO, 0.6)
 	tw.tween_callback(queue_free)
 	return l
+
+# ------------------------------------------------------------------ multiplayer puppet
+func net_update(pos: Vector3, yaw: float, st: String, hp_v: float) -> void:
+	_net_pos = pos
+	_net_yaw = yaw
+	hp = hp_v
+	if st == "dead" and state != "dead":
+		global_position = pos
+		die()
+	elif st != "dead" and st != "":
+		state = st
+
+func _puppet_step(delta: float) -> void:
+	if state == "dead":
+		dead_time += delta
+		visual.rotation.z = move_toward(visual.rotation.z, PI * 0.5, delta * 3.0)
+		return
+	var before := global_position
+	global_position = global_position.lerp(_net_pos, minf(delta * 10.0, 1.0))
+	if global_position.distance_to(_net_pos) > 20.0: global_position = _net_pos
+	rotation.y = lerp_angle(rotation.y, _net_yaw, minf(delta * 10.0, 1.0))
+	var v := Vector2(global_position.x - before.x, global_position.z - before.z).length() / maxf(delta, 0.001)
+	_animate(delta, v)

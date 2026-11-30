@@ -176,9 +176,9 @@ func save_info(s: int) -> Dictionary:
 	if data is Dictionary: return data.get("meta", {})
 	return {}
 
-func save_game(where: String) -> bool:
-	if world == null or player == null: return false
-	var data := {
+## everything needed to save the game or to send the world to a joining player
+func snapshot(where: String) -> Dictionary:
+	return {
 		"version": 1,
 		"meta": {"day": day, "time": time_of_day, "where": where, "saved": Time.get_datetime_string_from_system(false, true), "ended": flags.get("ended", false)},
 		"seed": world_seed,
@@ -187,7 +187,17 @@ func save_game(where: String) -> bool:
 		"flags": flags,
 		"player": player.serialize(),
 		"world": world.serialize(),
+		"guests": Net.guests,
 	}
+
+func save_game(where: String) -> bool:
+	if world == null or player == null: return false
+	if Net.is_client():
+		# guests are saved by the host together with the world
+		Net.send_guest_save()
+		toast(L.t("mp_saved_host"), "save")
+		return true
+	var data := snapshot(where)
 	var f := FileAccess.open(save_path(slot), FileAccess.WRITE)
 	if f == null: return false
 	f.store_string(JSON.stringify(data))

@@ -8,6 +8,7 @@ var forest: Forest
 var data: Dictionary
 var mi: MeshInstance3D
 var done := false
+var tree_id := -1
 
 func setup(mesh: Mesh, tr: Dictionary, from: Vector3, f: Forest) -> void:
 	forest = f; data = tr
@@ -37,7 +38,7 @@ func _process(delta: float) -> void:
 			var p: Vector3 = data.p + dir * (2.5 + i * 3.2) * data.s
 			p.y = forest.terrain.get_height(p.x, p.z) + 0.25
 			var log_node := Pickup.create("log", 1, p, atan2(dir.x, dir.z))
-			forest.add_child(log_node)
+			forest.add_drop_node(log_node, "t%d_%d" % [tree_id, i])
 		for i in 3:
 			var p2: Vector3 = data.p + dir * randf_range(3.0, 8.0) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
 			p2.y = forest.terrain.get_height(p2.x, p2.z) + 0.05

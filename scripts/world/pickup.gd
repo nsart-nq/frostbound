@@ -23,6 +23,7 @@ static func create(it: String, n: int, p: Vector3, rot: float = 0.0) -> Pickup:
 	cs.shape = sh; cs.position = Vector3(0, 0.15, 0)
 	pk.add_child(cs)
 	pk.set_meta("kind", "pickup")
+	pk.add_to_group("pickups")
 	return pk
 
 static var _mesh_cache := {}

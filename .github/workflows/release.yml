@@ -11,7 +11,7 @@ on:
       version:
         description: "Version (z. B. v0.1.0)"
         required: true
-        default: "v0.1.0"
+        default: "v0.2.0"
       publish:
         description: "Release veröffentlichen (aus = nur bauen und testen)"
         type: boolean
@@ -63,6 +63,16 @@ jobs:
           godot --headless --main-pack build/windows/Frostbound.exe -- --smoke 2>&1 | tee smoke.log
           grep -q "^PASS" smoke.log
           if grep -q "^FAIL" smoke.log; then echo "Smoke test failed"; exit 1; fi
+
+      - name: Multiplayer test (host + guest on this machine)
+        run: |
+          godot --headless -- --mp-test=host > host.log 2>&1 &
+          sleep 3
+          godot --headless -- --mp-test=join > guest.log 2>&1
+          wait
+          grep -hE "^(PASS|FAIL)" host.log guest.log
+          if grep -q "^FAIL" host.log guest.log; then echo "Multiplayer test failed"; exit 1; fi
+          grep -q "MP HOST DONE" host.log && grep -q "MP GUEST DONE" guest.log
 
       - name: Keep the builds as workflow artifact
         uses: actions/upload-artifact@v4

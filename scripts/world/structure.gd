@@ -142,6 +142,18 @@ func _process(delta: float) -> void:
 		elif bp == "drying_rack" and state.has("drying"):
 			state["dry_t"] = float(state.get("dry_t", 0.0)) + gd
 
+## state received from another player
+func apply_net(rem: Dictionary, b: bool, st: Dictionary) -> void:
+	state = st
+	if b and not built:
+		complete()
+	elif not b:
+		remaining = {}
+		for k in rem.keys(): remaining[k] = int(rem[k])
+		if _ghost_mat: _ghost_mat.albedo_color = Color(0.95, 0.95, 1.0, 0.22 + progress() * 0.5)
+	if fire and bool(state.get("lit", false)) != fire.lit: fire.set_lit(bool(state.get("lit", false)))
+	if bp == "storage_box" and not state.has("items"): state["items"] = {}
+
 func serialize() -> Dictionary:
 	var xf := global_transform
 	return {"bp": bp, "uid": uid, "o": [xf.origin.x, xf.origin.y, xf.origin.z], "r": xf.basis.get_euler().y,

@@ -14,6 +14,14 @@ Survival game on a snowy northern island (Alaska/Canada). Built with **Godot 4.6
 - Saves live in `%APPDATA%\Godot\app_userdata\Frostbound\saves` (Windows) or
   `~/Library/Application Support/Godot/app_userdata/Frostbound/saves` (Mac).
 
+## Multiplayer (up to 8 players, Windows/Mac)
+
+- **Host:** Main menu → *Multiplayer* → enter your name → *Host a new game* or *Host a saved game*. Your IP is shown when the game starts and in the pause menu.
+- **Join:** Main menu → *Multiplayer* → enter the host's IP → *Join*.
+- Same Wi-Fi works directly. Over the internet use a free virtual LAN (Radmin VPN, ZeroTier, Tailscale) or forward UDP port 24680 on the host's router.
+- The host's save keeps the world and every guest's inventory and position. Guests save by sleeping (the save goes to the host).
+- Synced: players, felled trees, pickups and drops, containers, solar panels, buildings and their state (fires, storage boxes...), bunker and hangar doors, animals (simulated by the host), time and weather.
+
 ## Controls
 
 | Action | Keyboard / mouse | Controller |
