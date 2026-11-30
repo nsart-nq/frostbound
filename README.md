@@ -1,12 +1,18 @@
 # Frostbound
 
-Survival game on a snowy northern island (Alaska/Canada). Built with **Godot 4.6** (GL Compatibility renderer), so one project produces the browser, Windows and macOS versions.
+Survival game on a snowy northern island (Alaska/Canada). Built with **Godot 4.6** (Forward+ on desktop, Compatibility in the browser), so one project produces the browser, Windows and macOS versions.
 
 ## Playing
 
+**Download:** [latest release](https://github.com/nsart-nq/frostbound/releases/latest) (Windows `.exe`, macOS `.zip`, Roblox `.rbxlx`).
+
 - **Browser:** open the web version (link from Claude), click the game window, play.
-- **Windows:** double-click `Frostbound.exe`.
-- **Mac:** unzip `Frostbound.zip`, then right-click `Frostbound.app` and choose "Open" the first time (the app is not signed by Apple).
+- **Windows:** double-click `Frostbound-v0.1.0-Windows.exe`. The file is not code-signed, so the first time
+  Windows SmartScreen shows "Windows protected your PC": click **More info → Run anyway**.
+- **Mac:** unzip `Frostbound-v0.1.0-macOS.zip` and move `Frostbound.app` to Applications. The app is not notarized by Apple:
+  open it once, then go to **System Settings → Privacy & Security → Open Anyway** (on older macOS: right-click → Open).
+- Saves live in `%APPDATA%\Godot\app_userdata\Frostbound\saves` (Windows) or
+  `~/Library/Application Support/Godot/app_userdata/Frostbound/saves` (Mac).
 
 ## Controls
 
