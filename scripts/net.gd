@@ -103,11 +103,32 @@ func leave() -> void:
 	Game.weather_locked = false
 	changed.emit()
 
+## Addresses friends can use, with the adapter name ("WLAN: 10.95.2.178").
+## Virtual adapters (WSL, Hyper-V, VirtualBox, VMware, Bluetooth ...) are left
+## out; VPNs like Radmin, ZeroTier or Tailscale come after the real network.
 func local_ips() -> Array:
-	var out := []
-	for a in IP.get_local_addresses():
-		if a.count(".") == 3 and not a.begins_with("127.") and not a.begins_with("169.254."):
-			out.append(a)
+	var lan := []
+	var vpn := []
+	for itf in IP.get_local_interfaces():
+		var label := str(itf.get("friendly", itf.get("name", "")))
+		var low := label.to_lower()
+		var skip := false
+		for v in ["vethernet", "virtualbox", "vmware", "hyper-v", "wsl", "loopback", "bluetooth", "docker", "npcap", "vbox", "virbr", "veth", "br-"]:
+			if v in low: skip = true
+		if skip: continue
+		var is_vpn := false
+		for v in ["radmin", "zerotier", "tailscale", "hamachi", "wireguard"]:
+			if v in low: is_vpn = true
+		for a in itf.get("addresses", []):
+			var ip := str(a)
+			if ip.count(".") != 3 or ip.begins_with("127.") or ip.begins_with("169.254."): continue
+			var entry := "%s: %s" % [label, ip] if label != "" else ip
+			if is_vpn: vpn.append(entry)
+			else: lan.append(entry)
+	var out := lan + vpn
+	if out.is_empty():
+		for a in IP.get_local_addresses():
+			if a.count(".") == 3 and not a.begins_with("127.") and not a.begins_with("169.254."): out.append(a)
 	return out
 
 func _on_connected() -> void:

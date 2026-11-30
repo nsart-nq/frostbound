@@ -733,13 +733,14 @@ func _mp_test(role: String) -> void:
 			for st in world.structures.values():
 				if st.bp == "campfire" and st.uid < 1000000: return true
 			return false, 30.0), "mp guest: host's blueprint arrived")
-		_check(await _wait_for(func(): return Net._puppets.size() > 0, 30.0), "mp guest: animals from the host visible")
-		var deer: Creature = null
-		var best := 1e9
-		for c in Net._puppets.values():
-			var d: float = c.global_position.distance_to(player.global_position)
-			if d < best: best = d; deer = c
-		deer.hurt(15.0, player.global_position)
+		# the host puts a deer right next to us
+		var near_deer := func() -> Creature:
+			for c in Net._puppets.values():
+				if is_instance_valid(c) and c.species == "deer" and c.global_position.distance_to(player.global_position) < 20.0: return c
+			return null
+		_check(await _wait_for(func(): return near_deer.call() != null, 30.0), "mp guest: animals from the host visible")
+		var deer: Creature = near_deer.call()
+		if deer: deer.hurt(15.0, player.global_position)
 		# fell the nearest tree
 		var tid := -1
 		var bd := 1e9
